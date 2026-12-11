@@ -1,5 +1,5 @@
 // CotizaYa · service worker (funciona sin internet una vez abierta)
-const VERSION = 'cotizaya-v9';
+const VERSION = 'cotizaya-v10';
 const CORE = [
   './', './index.html', './app.js', './report.js', './cobros.js', './catalogo.js', './data.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'

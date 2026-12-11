@@ -5,7 +5,11 @@ const CAT_TEMAS = {
   crema:{n:'Crema', bg:'#FFF8EF', card:'#FFFFFF', acc:'#F97316', acc2:'#EA580C', txt:'#1E293B', sub:'#64748B', soft:'#FFEDD5', deco:'#FED7AA'},
   rosa: {n:'Rosa',  bg:'#FFF1F5', card:'#FFFFFF', acc:'#EC4899', acc2:'#DB2777', txt:'#3B0A24', sub:'#8B5A70', soft:'#FCE7F3', deco:'#FBCFE8'},
   menta:{n:'Menta', bg:'#F0FDF8', card:'#FFFFFF', acc:'#10B981', acc2:'#047857', txt:'#0F2E25', sub:'#4B6B60', soft:'#D1FAE5', deco:'#A7F3D0'},
-  noche:{n:'Noche', bg:'#1E293B', card:'#FFFFFF', acc:'#FDBA74', acc2:'#F97316', txt:'#1E293B', sub:'#64748B', soft:'#FFEDD5', deco:'#334155', head:'#FFFFFF', headSub:'#CBD5E1'}
+  noche:{n:'Noche', bg:'#1E293B', card:'#FFFFFF', acc:'#FDBA74', acc2:'#F97316', txt:'#1E293B', sub:'#64748B', soft:'#FFEDD5', deco:'#334155', head:'#FFFFFF', headSub:'#CBD5E1'},
+  lila: {n:'Lila',  bg:'#F7F3FF', card:'#FFFFFF', acc:'#8B5CF6', acc2:'#6D28D9', txt:'#2E1065', sub:'#6B5B8C', soft:'#EDE9FE', deco:'#DDD6FE'},
+  cielo:{n:'Cielo', bg:'#F0F9FF', card:'#FFFFFF', acc:'#0284C7', acc2:'#0369A1', txt:'#0C2A3E', sub:'#4F6B80', soft:'#E0F2FE', deco:'#BAE6FD'},
+  sol:  {n:'Sol',   bg:'#FFFBEB', card:'#FFFFFF', acc:'#D97706', acc2:'#B45309', txt:'#3D2A05', sub:'#7A6640', soft:'#FEF3C7', deco:'#FDE68A'},
+  vino: {n:'Vino',  bg:'#4C0519', card:'#FFFFFF', acc:'#E11D48', acc2:'#BE123C', txt:'#3B0A1A', sub:'#7A5260', soft:'#FFE4E6', deco:'#6B0F2A', head:'#FFFFFF', headSub:'#FBCFE8'}
 };
 const CAT_MODOS = {cuatro:{n:'4 por imagen', k:4}, uno:{n:'1 grande', k:1}, lista:{n:'Lista', k:8}};
 const CAT_TITULOS = ['¡Novedades!', 'Promo de la semana', 'Lo más pedido', 'Pedidos abiertos'];
@@ -157,7 +161,7 @@ function openCatalogo(){
     <label class="f">Cómo se ven</label>
     <div class="chips wrap">${chips(Object.entries(CAT_MODOS).map(([k,v]) => [k, v.n]), C.modo, 'data-modo')}</div>
     <label class="f">Colores</label>
-    <div class="chips wrap">${chips(Object.entries(CAT_TEMAS).map(([k,v]) => [k, `<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${v.acc};vertical-align:-2px;margin-right:6px;border:2px solid ${v.bg === '#1E293B' ? v.bg : v.deco}"></span>${v.n}`]), C.tema, 'data-tema')}</div>
+    <div class="chips wrap">${chips(Object.entries(CAT_TEMAS).map(([k,v]) => [k, `<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${v.acc};vertical-align:-2px;margin-right:6px;border:2px solid ${v.head ? v.bg : v.deco}"></span>${v.n}`]), C.tema, 'data-tema')}</div>
     <label class="f" for="catTit">Título</label>
     <input class="in" id="catTit" value="${esc(C.titulo)}" maxlength="40" autocomplete="off">
     <div class="chips" style="overflow-x:auto;flex-wrap:nowrap;margin-top:6px">${CAT_TITULOS.map(t => `<button class="chip" data-tit="${esc(t)}">${t}</button>`).join('')}</div>
