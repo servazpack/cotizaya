@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CotizaYa</title>
+<meta name="description" content="Cotiza en 1 minuto y manda la cotización por WhatsApp.">
+<meta name="theme-color" content="#1E293B">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CotizaYa">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --slate:#1E293B; --slate2:#334155; --slate3:#64748B; --line:#EADFCB;
+  --acc:#F97316; --acc2:#EA580C; --accSoft:#FFEDD5; --accText:#7C2D12;
+  --cream:#FFF8EF; --card:#FFFFFF; --ok:#15803D; --okSoft:#DCFCE7; --red:#B91C1C; --redSoft:#FEE2E2;
+  --blue:#1D4ED8; --blueSoft:#DBEAFE;
+  --radius:18px; --nav-h:66px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--cream);color:var(--slate);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.45;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Poppins,Inter,system-ui,sans-serif;margin:0;line-height:1.2}
+button,input,select,textarea{font:inherit;color:inherit}
+.app{max-width:560px;margin:0 auto;min-height:100vh;padding-bottom:calc(var(--nav-h) + 24px + env(safe-area-inset-bottom))}
+.app.withcart{padding-bottom:calc(var(--nav-h) + 96px + env(safe-area-inset-bottom))}
+
+/* Encabezado */
+.top{background:var(--slate);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 18px;border-radius:0 0 26px 26px;position:relative;overflow:hidden}
+.top::after{content:"";position:absolute;right:-40px;top:-40px;width:150px;height:150px;border-radius:50%;background:var(--acc);opacity:.95}
+.top::before{content:"";position:absolute;right:52px;top:58px;width:34px;height:34px;border-radius:50%;background:var(--cream);opacity:.9;z-index:1}
+.top .brand{font-family:Poppins,sans-serif;font-weight:800;font-size:11px;letter-spacing:.1em;max-width:62%;text-transform:uppercase;color:#FDBA74;position:relative;z-index:2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top h1{font-size:26px;font-weight:800;margin-top:2px;position:relative;z-index:2;max-width:72%}
+.top p{margin:4px 0 0;color:#CBD5E1;font-size:14px;position:relative;z-index:2;max-width:70%}
+.gear{position:absolute;z-index:3;right:12px;top:calc(10px + env(safe-area-inset-top));width:44px;height:44px;border-radius:50%;border:0;background:rgba(30,41,59,.85);color:#fff;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+
+main{padding:16px}
+section.screen{display:none}
+section.screen.on{display:block;animation:fade .18s ease}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+.card{background:var(--card);border-radius:var(--radius);padding:16px;margin-bottom:14px;box-shadow:0 1px 0 rgba(30,41,59,.06),0 6px 18px rgba(30,41,59,.06);border:1px solid #F3E8D6}
+.card h2{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.card h3{font-size:15px;font-weight:700;margin:14px 0 8px}
+.muted{color:var(--slate3);font-size:14px}
+.small{font-size:13px}
+.note{background:var(--accSoft);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--accText);display:flex;gap:8px;align-items:flex-start}
+.note b{color:#5A1F0B}
+.note.blue{background:var(--blueSoft);color:#1E3A8A}
+
+label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 6px}
+.in, select.in, textarea.in{width:100%;min-height:50px;border:2px solid var(--line);background:#FFFDF9;border-radius:14px;padding:10px 14px;font-size:17px;outline:none;transition:border-color .15s}
+textarea.in{min-height:80px;resize:vertical;font-size:15px}
+.in:focus{border-color:var(--acc)}
+select.in{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' stroke='%231E293B' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:40px}
+.row{display:flex;gap:10px}
+.row>*{flex:1;min-width:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pref{position:relative}
+.pref span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--slate3);font-weight:600;pointer-events:none;font-size:15px}
+.pref .in{padding-left:34px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:12px 18px;border-radius:14px;border:0;background:var(--acc);color:#fff;font-weight:700;font-size:16px;cursor:pointer;width:100%;text-decoration:none;transition:transform .08s,background .15s}
+.btn:active{transform:scale(.98)}
+.btn:hover{background:var(--acc2)}
+.btn.dark{background:var(--slate);color:#fff}
+.btn.dark:hover{background:var(--slate2)}
+.btn.ghost{background:transparent;border:2px solid var(--line);color:var(--slate)}
+.btn.ghost:hover{background:#FFF1E2}
+.btn.wa{background:#25D366;color:#073B1C}
+.btn.wa:hover{background:#3BE07A}
+.btn.sm{min-height:42px;padding:8px 12px;font-size:14px;width:auto}
+.btn.danger{background:transparent;color:var(--red);border:2px solid #F3C9C9}
+.btn[disabled]{opacity:.5;pointer-events:none}
+.btns{display:grid;gap:10px;margin-top:12px}
+.btns.two{grid-template-columns:1fr 1fr}
+.iconbtn{width:50px;min-width:50px;height:50px;border-radius:14px;border:2px solid var(--line);background:#fff;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--slate2)}
+.iconbtn:hover{background:#FFF1E2}
+.iconbtn.x{color:var(--red)}
+
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips.wrap{flex-wrap:wrap;overflow:visible}
+.chip{border:2px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-weight:600;font-size:14px;cursor:pointer;min-height:38px;white-space:nowrap;flex:none}
+.chip.on{background:var(--slate);border-color:var(--slate);color:#fff}
+
+/* Hoy */
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--slate);color:#fff;border-radius:16px;padding:12px}
+.stat b{display:block;font-family:Poppins,sans-serif;font-size:22px;color:#FDBA74;line-height:1.2}
+.stat span{font-size:13px;color:#CBD5E1}
+.stat.light{background:#fff;color:var(--slate);border:1px solid #F3E8D6}
+.stat.light b{color:var(--slate)}
+.stat.light span{color:var(--slate3)}
+.stat.wide{grid-column:1 / -1}
+.stat.big b{font-size:34px}
+.todo{display:flex;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid #F3E8D6}
+.todo:last-child{border-bottom:0}
+.todo .grow{flex:1;min-width:0}
+.todo .t1{font-weight:700}
+.todo .t2{font-size:13px;color:var(--slate3)}
+.lock{display:flex;gap:12px;align-items:center;border:2px dashed var(--line);border-radius:16px;padding:12px;background:#FFFCF7;cursor:pointer}
+.lock .e{font-size:28px}
+
+/* Cotizar */
+.searchrow{display:flex;gap:8px;margin-bottom:10px}
+.searchrow .in{flex:1}
+.pgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.pcard{background:#fff;border:2px solid #F3E8D6;border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:6px;cursor:pointer;position:relative;user-select:none;-webkit-user-select:none;transition:border-color .15s}
+.pcard.in-cart{border-color:var(--acc)}
+.pcard .ph{aspect-ratio:4/3;border-radius:12px;background:#FFF1E2;display:flex;align-items:center;justify-content:center;font-size:38px;overflow:hidden}
+.pcard .ph img{width:100%;height:100%;object-fit:cover}
+.pcard .nm{font-weight:600;font-size:14px;line-height:1.25;min-height:35px}
+.pcard .pr{font-family:Poppins,sans-serif;font-weight:700;font-size:17px}
+.pcard .pr.none{color:var(--slate3);font-size:13px;font-family:Inter,sans-serif;font-weight:600}
+.pcard .qb{position:absolute;top:6px;right:6px;background:var(--acc);color:#fff;border-radius:999px;min-width:30px;height:30px;padding:0 8px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.pcard .minus{position:absolute;top:6px;left:6px;width:30px;height:30px;border-radius:50%;border:0;background:#fff;color:var(--slate);font-weight:800;font-size:18px;box-shadow:0 2px 6px rgba(0,0,0,.15);cursor:pointer}
+.pcard .sb{font-size:12px;font-weight:700;color:var(--red)}
+.cartbar{position:fixed;left:0;right:0;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom));z-index:19;display:none;justify-content:center;padding:0 12px 10px}
+.cartbar.on{display:flex}
+.cartbar .inner{width:100%;max-width:536px;background:var(--slate);color:#fff;border-radius:18px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 30px rgba(15,23,42,.35)}
+.cartbar .grow{flex:1;min-width:0}
+.cartbar .t{font-family:Poppins,sans-serif;font-weight:800;font-size:20px;color:#FDBA74}
+.cartbar .s{font-size:13px;color:#CBD5E1}
+.cartbar .btn{width:auto;min-height:48px}
+
+/* Líneas de la cotización */
+.qline{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #F3E8D6}
+.qline .grow{flex:1;min-width:0}
+.qline .t1{font-weight:600;font-size:15px}
+.qline .t2{font-size:13px;color:var(--slate3)}
+.qline .amt{font-weight:700;white-space:nowrap}
+.stepper{display:flex;align-items:center;border:2px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;flex:none}
+.stepper button{width:40px;height:42px;border:0;background:#FFF1E2;font-size:20px;font-weight:700;cursor:pointer;color:var(--slate)}
+.stepper input{width:46px;height:42px;border:0;text-align:center;font-size:17px;font-weight:700;outline:none;background:#fff}
+.totbox{background:var(--slate);color:#fff;border-radius:16px;padding:14px;margin-top:12px}
+.totbox .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:#CBD5E1;font-weight:600}
+.totbox .big{font-family:Poppins,sans-serif;font-size:38px;font-weight:800;color:#FDBA74;line-height:1.1}
+.totbox .sub{color:#E2E8F0;font-size:14px;margin-top:4px}
+.totbox .strike{text-decoration:line-through;color:#94A3B8;font-size:18px;font-weight:600;margin-left:6px}
+.msgbox{white-space:pre-wrap;background:#E7F9EE;border:1px solid #BFEBD0;border-radius:14px;padding:12px;font-size:15px;color:#0B3B20}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;font-weight:600;cursor:pointer}
+.switch input{width:24px;height:24px;accent-color:var(--acc2);flex:none}
+
+/* Listas */
+.item{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #F3E8D6;cursor:pointer}
+.item:last-child{border-bottom:0}
+.item .grow{flex:1;min-width:0}
+.item .t1{font-weight:700}
+.item .t2{font-size:13px;color:var(--slate3)}
+.thumb{width:48px;height:48px;border-radius:12px;background:#FFF1E2;display:flex;align-items:center;justify-content:center;font-size:24px;overflow:hidden;flex:none}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.avatar{width:44px;height:44px;border-radius:50%;background:var(--accSoft);color:var(--accText);display:flex;align-items:center;justify-content:center;font-weight:800;font-family:Poppins,sans-serif;flex:none}
+.order{border:1px solid #F3E8D6;border-radius:16px;padding:12px;margin-bottom:10px;background:#fff}
+.order .hd{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.order .amt{font-family:Poppins,sans-serif;font-weight:800;font-size:20px;white-space:nowrap}
+.badge{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.b-pendiente{background:#E2E8F0;color:var(--slate)}
+.b-respondio{background:var(--blueSoft);color:var(--blue)}
+.b-vendido{background:var(--okSoft);color:var(--ok)}
+.b-cancelado{background:var(--redSoft);color:var(--red)}
+.b-nuevo{background:#E0F2FE;color:#0369A1}
+.b-frecuente{background:var(--okSoft);color:var(--ok)}
+.b-mayoreo{background:#EDE9FE;color:#6D28D9}
+.b-dormido{background:#F1F5F9;color:#64748B}
+.b-low{background:var(--redSoft);color:var(--red)}
+.empty{text-align:center;padding:24px 8px;color:var(--slate3)}
+.empty .e{font-size:40px}
+.seg{display:flex;background:#F3E8D6;border-radius:14px;padding:4px;margin-bottom:14px}
+.seg button{flex:1;border:0;background:none;border-radius:10px;min-height:42px;font-weight:700;cursor:pointer;color:var(--slate3)}
+.seg button.on{background:#fff;color:var(--slate);box-shadow:0 2px 6px rgba(30,41,59,.08)}
+details.box{border-radius:14px;background:#FFFCF7;border:1px solid #F3E8D6;padding:0 12px;margin-top:10px}
+details.box summary{cursor:pointer;font-weight:700;padding:12px 0;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details.box summary::-webkit-details-marker{display:none}
+details.box summary::after{content:"+";font-size:22px;color:var(--acc2)}
+details.box[open] summary::after{content:"−"}
+.guide li{margin-bottom:8px}
+
+/* Menú de abajo */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #F0E4CF;display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:20;box-shadow:0 -6px 20px rgba(30,41,59,.06)}
+nav.tabs .wrap{display:flex;width:100%;max-width:560px}
+nav.tabs button{flex:1;height:var(--nav-h);border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11.5px;font-weight:600;color:var(--slate3);cursor:pointer;position:relative}
+nav.tabs button .ic{font-size:21px;line-height:1;filter:grayscale(1);opacity:.75}
+nav.tabs button.on{color:var(--slate)}
+nav.tabs button.on .ic{filter:none;opacity:1}
+nav.tabs button.on::before{content:"";position:absolute;top:0;left:26%;right:26%;height:4px;border-radius:0 0 4px 4px;background:var(--acc)}
+nav.tabs .dot{position:absolute;top:8px;right:calc(50% - 20px);min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px}
+
+/* Hoja que sube */
+.sheet-bg{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:40;display:none;align-items:flex-end;justify-content:center}
+.sheet-bg.on{display:flex}
+.sheet{background:var(--cream);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));animation:up .2s ease}
+@keyframes up{from{transform:translateY(30px);opacity:.5}to{transform:none;opacity:1}}
+.sheet h2{font-size:20px;margin-bottom:6px}
+.sheet .grab{width:44px;height:5px;border-radius:9px;background:#E2D4B8;margin:0 auto 12px}
+.photo-pick{display:flex;gap:12px;align-items:center}
+.photo-pick .thumb{width:84px;height:84px;font-size:38px;border-radius:16px}
+video.scan{width:100%;border-radius:16px;background:#000;aspect-ratio:4/3;object-fit:cover}
+
+/* Puerta de entrada */
+.gate{position:fixed;inset:0;z-index:80;background:var(--slate);color:#fff;display:none;align-items:center;justify-content:center;padding:24px}
+.gate.on{display:flex}
+.gate .box{width:100%;max-width:420px}
+.gate h1{font-size:30px;font-weight:800}
+.gate h1 span{color:var(--acc)}
+.gate p{color:#CBD5E1}
+.gate .in{background:#fff;color:var(--slate);text-transform:uppercase;letter-spacing:.08em;text-align:center;font-weight:700}
+
+.toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + 18px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--slate);color:#fff;padding:12px 18px;border-radius:14px;font-weight:600;font-size:15px;opacity:0;pointer-events:none;transition:all .2s;z-index:90;max-width:90vw;text-align:center}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.foot{text-align:center;color:var(--slate3);font-size:12px;padding:6px 0 10px}
+@media (min-width:600px){ .top h1{font-size:30px} .pgrid{grid-template-columns:repeat(3,1fr)} }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <div class="brand" id="brand">CotizaYa</div>
+    <h1 id="screenTitle">Hoy</h1>
+    <p id="screenSub"></p>
+    <button class="gear" id="openAjustes" aria-label="Ajustes">⚙️</button>
+  </header>
+
+  <main>
+    <!-- ============ HOY ============ -->
+    <section class="screen on" id="s-hoy">
+      <div class="card">
+        <div class="statgrid" id="todayStats"></div>
+      </div>
+      <div class="card">
+        <h2>💬 Para escribir hoy</h2>
+        <div id="todoList"></div>
+      </div>
+      <div class="card" id="stockAlertCard" style="display:none">
+        <h2>📦 Te está faltando</h2>
+        <div id="stockAlerts"></div>
+      </div>
+      <div class="card" id="dormidosCard" style="display:none">
+        <h2>😴 Hace mucho que no compran</h2>
+        <p class="muted small" style="margin:0 0 4px">Clientes que te compraron antes y llevan más de 60 días sin volver.</p>
+        <div id="dormidosList"></div>
+      </div>
+      <div id="hoyLocks"></div>
+      <button class="btn" id="hoyCotizar">🧾 Hacer una cotización</button>
+    </section>
+
+    <!-- ============ COTIZAR ============ -->
+    <section class="screen" id="s-cotizar">
+      <div class="searchrow">
+        <input class="in" id="q" type="search" placeholder="🔍 Buscar producto…" autocomplete="off">
+        <button class="iconbtn" id="scanCotizar" aria-label="Escanear código">📷</button>
+      </div>
+      <div class="chips" id="catChips" style="margin-bottom:10px"></div>
+      <div class="pgrid" id="pgrid"></div>
+      <div class="btns two" style="margin-top:14px">
+        <button class="btn ghost" id="addCustom">✍️ Algo a medida</button>
+        <button class="btn ghost" id="addPers">🧮 Personalizado</button>
+      </div>
+      <p class="muted small" style="margin:8px 2px 0">Toca un producto para sumarlo. Tócalo otra vez para sumar uno más.</p>
+    </section>
+
+    <!-- ============ HISTORIAL ============ -->
+    <section class="screen" id="s-historial">
+      <div class="card">
+        <h2 id="monthTitle">📅 Este mes</h2>
+        <div class="statgrid" id="monthStats"></div>
+      </div>
+      <div class="card">
+        <h2>🗂️ Cotizaciones</h2>
+        <input class="in" id="hq" type="search" placeholder="🔍 Buscar por cliente…" autocomplete="off" style="margin-bottom:10px">
+        <div class="chips" id="histFilter" style="margin-bottom:10px"></div>
+        <div id="histList"></div>
+      </div>
+    </section>
+
+    <!-- ============ CLIENTES ============ -->
+    <section class="screen" id="s-clientes">
+      <div class="card">
+        <div class="searchrow" style="margin-bottom:6px">
+          <input class="in" id="cq" type="search" placeholder="🔍 Buscar cliente…" autocomplete="off">
+          <button class="iconbtn" id="newClient" aria-label="Nuevo cliente">＋</button>
+        </div>
+        <div class="chips" id="clientFilter" style="margin:6px 0"></div>
+        <div id="clientList"></div>
+      </div>
+    </section>
+
+    <!-- ============ PRODUCTOS ============ -->
+    <section class="screen" id="s-productos">
+      <div class="seg" id="prodSeg" style="display:none">
+        <button data-seg="lista" class="on">🏷️ Productos</button>
+        <button data-seg="stock">📦 Stock</button>
+      </div>
+      <div id="prodListView">
+        <div class="card">
+          <div class="searchrow" style="margin-bottom:6px">
+            <input class="in" id="pq" type="search" placeholder="🔍 Buscar…" autocomplete="off">
+            <button class="iconbtn" id="scanProd" aria-label="Buscar por código">📷</button>
+          </div>
+          <div id="noPriceWarn"></div>
+          <div id="prodList"></div>
+          <div class="btns">
+            <button class="btn" id="newProd">＋ Agregar producto</button>
+            <div class="btns two" style="margin-top:0">
+              <button class="btn ghost" id="quickPrices">💲 Poner precios</button>
+              <button class="btn ghost" id="loadRubro">🎁 Productos de ejemplo</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="stockView" style="display:none">
+        <div class="card"><div class="statgrid" id="stockStats"></div></div>
+        <div class="card">
+          <h2>🛒 A pedir</h2>
+          <div id="aPedir"></div>
+        </div>
+        <div class="card">
+          <h2>🔁 Entradas y salidas</h2>
+          <p class="muted small" style="margin:0">Cuando llega mercancía, cuando sale algo que no pasó por una cotización o cuando cuentas y no coincide.</p>
+          <div class="btns" style="grid-template-columns:1fr 1fr 1fr">
+            <button class="btn ghost sm" data-mov="entrada" style="width:100%">⬇️ Entrada</button>
+            <button class="btn ghost sm" data-mov="salida" style="width:100%">⬆️ Salida</button>
+            <button class="btn ghost sm" data-mov="ajuste" style="width:100%">🔢 Conteo</button>
+          </div>
+          <h3>Últimos movimientos</h3>
+          <div id="movList"></div>
+        </div>
+        <div class="card">
+          <h2>🚚 Proveedores</h2>
+          <div id="provList"></div>
+          <button class="btn ghost sm" id="newProv" style="width:100%;margin-top:8px">＋ Agregar proveedor</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ AJUSTES ============ -->
+    <section class="screen" id="s-ajustes">
+      <div class="card">
+        <h2>🏪 Mi negocio</h2>
+        <label class="f" for="a-negocio">Nombre de tu negocio</label>
+        <input class="in" id="a-negocio" autocomplete="off" placeholder="Ej.: Papelería Lupita">
+        <label class="f" for="a-pais">¿Dónde vendes?</label>
+        <select class="in" id="a-pais"></select>
+        <label class="f" for="a-moneda">Moneda</label>
+        <select class="in" id="a-moneda"></select>
+        <div class="grid2">
+          <div id="a-simWrap"><label class="f" for="a-simbolo">Símbolo</label><input class="in" id="a-simbolo" maxlength="5" autocomplete="off"></div>
+          <div><label class="f" for="a-formato">Números</label>
+            <select class="in" id="a-formato"><option value="punto">1,234.50</option><option value="coma">1.234,50</option></select></div>
+        </div>
+        <label class="f" for="a-lada">Código de país para WhatsApp</label>
+        <input class="in" id="a-lada" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="52">
+        <p class="muted small" style="margin:6px 0 0">Si escribes un número de 10 dígitos, la app le agrega este código sola.</p>
+      </div>
+      <div class="card">
+        <h2>💬 Tu mensaje de WhatsApp</h2>
+        <label class="f" for="a-saludo">Saludo</label>
+        <input class="in" id="a-saludo" autocomplete="off">
+        <p class="muted small" style="margin:6px 0 0">{nombre} se cambia por el nombre del cliente.</p>
+        <label class="f" for="a-cierre">Cierre</label>
+        <textarea class="in" id="a-cierre"></textarea>
+        <div class="grid2">
+          <div><label class="f" for="a-validez">Válida por (días)</label><input class="in" id="a-validez" inputmode="numeric"></div>
+          <div><label class="f" for="a-anticipo">Anticipo (%)</label><input class="in" id="a-anticipo" inputmode="decimal"></div>
+        </div>
+        <label class="switch"><span>Pedir anticipo en cada cotización</span><input type="checkbox" id="a-antOn"></label>
+        <details class="box"><summary>Mensajes de seguimiento</summary>
+          <p class="muted small" style="margin:0">Se mandan desde “Para escribir hoy” a quien no contestó: al día siguiente, a los 3 días y a la semana. {nombre} y {total} se completan solos.</p>
+          <label class="f" for="a-seg1">1.º (al día siguiente)</label><textarea class="in" id="a-seg1"></textarea>
+          <label class="f" for="a-seg2">2.º (a los 3 días)</label><textarea class="in" id="a-seg2"></textarea>
+          <label class="f" for="a-seg3">3.º (a la semana)</label><textarea class="in" id="a-seg3"></textarea>
+          <label class="f" for="a-dorm">Para clientes que hace mucho no compran</label><textarea class="in" id="a-dorm"></textarea>
+          <div style="height:12px"></div>
+        </details>
+        <details class="box"><summary>Productos personalizados</summary>
+          <p class="muted small" style="margin:0">Para lo que haces a pedido (un pastel, un kit, un trabajo de impresión): el precio sale de tus costos.</p>
+          <div class="grid2">
+            <div><label class="f" for="a-mult">Multiplicar el costo por</label><div class="pref"><span>×</span><input class="in" id="a-mult" inputmode="decimal"></div></div>
+            <div><label class="f" for="a-demasia">Extra por errores (%)</label><input class="in" id="a-demasia" inputmode="decimal"></div>
+          </div>
+          <label class="f" for="a-hora">Lo que vale tu hora de trabajo</label>
+          <div class="pref"><span class="cur"></span><input class="in" id="a-hora" inputmode="decimal"></div>
+          <div style="height:12px"></div>
+        </details>
+      </div>
+      <div class="card" id="proCard"></div>
+      <div class="card" id="mayoreoCard"></div>
+      <div class="card">
+        <h2>🔑 Tengo un código</h2>
+        <p class="muted small" style="margin:0">Para desbloquear Cotización Pro, Control de Stock o Modo Mayorista.</p>
+        <div class="row" style="margin-top:10px"><input class="in" id="a-code" autocomplete="off" placeholder="Escribe tu código" style="text-transform:uppercase"><button class="btn dark sm" id="a-codeOk" style="flex:none">Activar</button></div>
+        <div id="unlockList" style="margin-top:10px"></div>
+      </div>
+      <div class="card">
+        <h2>📖 Cómo se usa</h2>
+        <ol class="guide" style="padding-left:20px;margin:0">
+          <li><b>Carga tus productos</b> con foto, nombre y precio. Puedes empezar con los de ejemplo de tu rubro y solo poner tus precios.</li>
+          <li><b>Cuando te pidan precio</b>, ve a Cotizar, toca los productos y la cantidad. El total se arma solo.</li>
+          <li><b>Toca “Enviar por WhatsApp”</b>: el mensaje sale listo, con saludo, total y anticipo. La cotización queda guardada.</li>
+          <li><b>Cuando te confirmen</b>, márcala como <b>Vendida</b> en Historial. Así sabes cuánto vendiste hoy.</li>
+          <li><b>Cada día abre “Hoy”</b>: ahí te dice a quién escribirle. Un toque y el mensaje sale.</li>
+          <li><b>Descarga un respaldo</b> de vez en cuando (abajo). Tus datos viven en este celular.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h2>🛟 Respaldo</h2>
+        <p class="muted small" style="margin:0">Todo se guarda solo en este celular. Si cambias de celular o borras los datos del navegador, se pierde. Descarga un respaldo una vez por semana y guárdalo en tu WhatsApp o en tu correo.</p>
+        <div class="btns two">
+          <button class="btn ghost" id="exportData">⬇️ Descargar</button>
+          <button class="btn ghost" id="importData">⬆️ Cargar</button>
+        </div>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+        <p class="muted small" id="lastBackup" style="margin:8px 0 0"></p>
+      </div>
+      <div class="card">
+        <h2>📲 Tenla en tu celular</h2>
+        <div id="installBody"></div>
+      </div>
+      <p class="foot">CotizaYa · versión 1.0</p>
+    </section>
+  </main>
+</div>
+
+<div class="cartbar" id="cartbar"><div class="inner">
+  <div class="grow"><div class="t" id="cartTotal">$0</div><div class="s" id="cartCount">0 productos</div></div>
+  <button class="btn ghost sm" id="cartClear" style="color:#fff;border-color:#475569;width:auto">✕</button>
+  <button class="btn" id="cartGo">Continuar ›</button>
+</div></div>
+
+<nav class="tabs"><div class="wrap">
+  <button data-tab="hoy" class="on"><span class="ic">☀️</span>Hoy<span class="dot" id="todoDot" style="display:none"></span></button>
+  <button data-tab="cotizar"><span class="ic">🧾</span>Cotizar</button>
+  <button data-tab="historial"><span class="ic">🗂️</span>Historial</button>
+  <button data-tab="clientes"><span class="ic">👥</span>Clientes</button>
+  <button data-tab="productos"><span class="ic">🏷️</span>Productos</button>
+</div></nav>
+
+<div class="sheet-bg" id="sheetBg"><div class="sheet" id="sheet"></div></div>
+<div class="gate" id="gate"><div class="box">
+  <h1>Cotiza<span>Ya</span></h1>
+  <p>Escribe el código que te llegó con tu compra para empezar.</p>
+  <input class="in" id="gateCode" autocomplete="off" placeholder="Tu código">
+  <div class="btns"><button class="btn" id="gateOk">Entrar</button></div>
+  <p class="small" style="margin-top:14px">¿No lo encuentras? Está en el correo de tu compra.</p>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
