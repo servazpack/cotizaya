@@ -1156,7 +1156,7 @@ function renderAjustes(){
     <div><label class="f" for="a-mayMargen">Margen mínimo (%)</label><input class="in" id="a-mayMargen" inputmode="decimal" value="${fmtIn(num(c.mayMargen,10))}"></div></div>
     <p class="muted small" style="margin:8px 0 0">También puedes poner un precio mayorista fijo en cada producto. Para repetir el pedido de siempre: Clientes → el cliente → 🔁.</p>`
     : `<h2>🏬 Modo Mayorista <span class="badge b-dormido">🔒</span></h2><p class="muted small" style="margin:0">${MODULOS.mayorista.desc}</p>`;
-  $('#unlockList').innerHTML = Object.entries(MODULOS).map(([k,m]) => `<div class="muted small">${has(k)?'✅':'🔒'} ${m.nombre}</div>`).join('');
+  $('#unlockList').innerHTML = Object.entries(MODULOS).map(([k,m]) => `<div style="font-size:15px;font-weight:600;padding:3px 0">${has(k)?'✅':'🔒'} ${m.e} ${m.nombre}</div>`).join('');
   $('#lastBackup').textContent = c.lastBackup ? `Último respaldo: ${fmtDateLong(c.lastBackup)}.` : 'Todavía no descargaste ningún respaldo.';
   updateCur(); renderInstall();
 }
