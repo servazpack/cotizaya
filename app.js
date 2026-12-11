@@ -945,21 +945,33 @@ function openQuickPrices(){
   $('#qpOk').onclick = () => { closeSheet(); renderProductos(); };
 }
 function openRubros(after){
-  let sel = null;
+  let sel = null, modo = 'sumar';
+  const tengo = S.productos.length;
   const draw = () => {
     const r = sel && RUBROS.find(x => x.id === sel);
-    const nuevos = r ? r.productos.filter(([n]) => !S.productos.some(p => norm(p.nombre) === norm(n))).length : 0;
+    const nuevos = r ? (modo === 'cambiar' ? r.productos.length : r.productos.filter(([n]) => !S.productos.some(p => norm(p.nombre) === norm(n))).length) : 0;
     sheet(`<div class="grab"></div><h2>🎁 Productos de ejemplo</h2>
-      <p class="muted" style="margin:0 0 10px">Elige tu rubro y te cargo los productos más comunes, con su categoría. Después solo pones tus precios y borras lo que no vendes.</p>
+      <p class="muted" style="margin:0 0 10px">Elige un rubro y te cargo los productos más comunes, con su categoría. Después solo pones tus precios y borras lo que no vendes.</p>
       <div class="grid2" id="rbGrid">${RUBROS.map(x => `<button class="chip${sel===x.id?' on':''}" data-rb="${x.id}" style="min-height:56px;white-space:normal;border-radius:16px">${x.emoji} ${x.nombre}</button>`).join('')}</div>
-      ${r?`<div class="note blue" style="margin-top:12px">📋 <span>${r.productos.slice(0,6).map(x=>x[0]).join(', ')}… <b>${nuevos} productos nuevos</b>${nuevos<r.productos.length?` (los que ya tienes no se repiten)`:''}.</span></div>`:''}
-      <div class="btns two"><button class="btn ghost" id="rbC">Cancelar</button><button class="btn dark" id="rbOk"${!r||!nuevos?' disabled':''}>Cargarlos</button></div>`);
+      ${tengo ? `<label class="f" style="margin-top:14px">Ya tienes ${tengo} ${tengo===1?'producto':'productos'}. ¿Qué hago con ${tengo===1?'él':'ellos'}?</label>
+      <div class="chips" id="rbModo"><button class="chip${modo==='sumar'?' on':''}" data-modo="sumar">Sumar los nuevos</button><button class="chip${modo==='cambiar'?' on':''}" data-modo="cambiar">Cambiarlos por estos</button></div>
+      ${modo==='cambiar'?`<div class="note" style="margin-top:10px">⚠️ <span>Se borran tus ${tengo} productos actuales, con sus precios y su stock. Tus cotizaciones y clientes quedan como están.</span></div>`:''}` : ''}
+      ${r?`<div class="note blue" style="margin-top:12px">📋 <span>${r.productos.slice(0,6).map(x=>x[0]).join(', ')}… <b>${nuevos} productos</b>${modo==='sumar'&&nuevos<r.productos.length?` (los que ya tienes no se repiten)`:''}.</span></div>`:''}
+      <div class="btns two"><button class="btn ghost" id="rbC">Cancelar</button><button class="btn dark" id="rbOk"${!r||!nuevos?' disabled':''}>${modo==='cambiar'&&tengo?'Cambiar':'Cargarlos'}</button></div>`);
   };
   draw();
   $('#sheet').onclick = e => {
     const b = e.target.closest('[data-rb]'); if(b){ sel = b.dataset.rb; draw(); return; }
+    const m = e.target.closest('[data-modo]'); if(m){ modo = m.dataset.modo; draw(); return; }
     if(e.target.id === 'rbC') closeSheet();
-    if(e.target.id === 'rbOk') { const n = loadRubro(sel); closeSheet(); renderProductos(); toast(`${n} productos cargados ✔ Ahora ponles precio.`); if(after) after(); else setTimeout(openQuickPrices, 400); }
+    if(e.target.id === 'rbOk') {
+      if(modo === 'cambiar' && tengo){
+        if(!confirm(`¿Borrar tus ${tengo} productos y cargar los de ${RUBROS.find(x=>x.id===sel).nombre}?`)) return;
+        S.productos = []; S.carrito.lineas = S.carrito.lineas.filter(l => !l.pid);
+      }
+      S.cfg.rubro = sel;
+      const n = loadRubro(sel); closeSheet(); renderAll(); go('productos'); toast(`${n} productos cargados ✔ Ahora ponles precio.`); if(after) after(); else setTimeout(openQuickPrices, 400);
+    }
   };
 }
 function loadRubro(id){
@@ -1149,6 +1161,7 @@ function renderAjustes(){
   updateCur(); renderInstall();
 }
 function bindAjustes(){
+  $('#a-rubro').addEventListener('click', () => openRubros());
   const sc = $('#s-ajustes');
   const map = {'a-negocio':'negocio','a-lada':'lada','a-simbolo':'moneda','a-saludo':'saludo','a-cierre':'cierre','a-dorm':'dorm','a-proDatos':'proDatos','a-proPago':'proPago'};
   const nums = {'a-validez':'validez','a-anticipo':'anticipo','a-mult':'mult','a-demasia':'demasia','a-hora':'hora','a-mayPct':'mayPct','a-mayMargen':'mayMargen'};
@@ -1264,7 +1277,7 @@ function openWelcome(){
       if(!S.cfg.monedaCode){ setMoneda($('#w-mon').value); }
       S.cfg.negocio = $('#w-neg').value.trim();
       S.cfg.setup = true;
-      let n = 0; if(rub && rub !== 'no') n = loadRubro(rub);
+      let n = 0; if(rub && rub !== 'no'){ S.cfg.rubro = rub; n = loadRubro(rub); }
       save(true); closeSheet(); renderAll();
       $('#brand').textContent = S.cfg.negocio || 'CotizaYa';
       if(n){ go('productos'); toast(`${n} productos cargados ✔ Ahora ponles tu precio.`); setTimeout(openQuickPrices, 500); }
