@@ -161,11 +161,18 @@ function waNumber(tel){
   if(plus) return t;
   const lada = String(S.cfg.lada||'').replace(/\D/g,'');
   if(t.startsWith('00')) return t.slice(2);
-  if(lada && t.length <= 10){
-    t = t.replace(/^0+/, '');
-    if(lada === '54' && !t.startsWith('9')) return '549' + t.replace(/^15/, '');
-    return lada + t;
+  t = t.replace(/^0+/, '');
+  if(!lada) return t;
+  if(lada === '54'){
+    if(t.startsWith('549') && t.length >= 12) return t;
+    if(t.startsWith('54') && t.length >= 11) t = t.slice(2);
+    if(t.startsWith('9') && t.length === 11) t = t.slice(1);
+    if(t.length === 12){ for(const k of [2,3,4]){ if(t.substr(k, 2) === '15'){ t = t.slice(0, k) + t.slice(k + 2); break; } } }
+    if(t.length === 8 && t.startsWith('15')) t = t.slice(2);
+    return '549' + t;
   }
+  if(t.startsWith(lada) && t.length > 10) return t;
+  if(t.length <= 10) return lada + t;
   return t;
 }
 function openWa(tel, text){
@@ -260,9 +267,10 @@ function cotMessage(o){ // vuelve a armar el mensaje de una cotización guardada
 /* ================= HELPERS DE UI ================= */
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
-function sheet(html){ $('#sheet').innerHTML = html; $('#sheetBg').classList.add('on'); document.body.style.overflow = 'hidden'; $('#sheet').scrollTop = 0; }
-function closeSheet(){ stopScan(); $('#sheetBg').classList.remove('on'); document.body.style.overflow = ''; const s = $('#sheet'); s.oninput = s.onchange = s.onclick = null; }
-$('#sheetBg').addEventListener('click', e => { if(e.target.id === 'sheetBg') closeSheet(); });
+let sheetOpts = {};
+function sheet(html, opts){ sheetOpts = opts || {}; $('#sheet').innerHTML = html; $('#sheetBg').classList.add('on'); document.body.style.overflow = 'hidden'; $('#sheet').scrollTop = 0; }
+function closeSheet(){ stopScan(); $('#sheetBg').classList.remove('on'); document.body.style.overflow = ''; const s = $('#sheet'); s.oninput = s.onchange = s.onclick = null; const f = sheetOpts.onClose; sheetOpts = {}; if(f) f(); }
+$('#sheetBg').addEventListener('click', e => { if(e.target.id === 'sheetBg' && !sheetOpts.locked) closeSheet(); });
 let toastT;
 function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600); }
 async function copy(t, ok){
@@ -294,12 +302,18 @@ function findOrCreateClient(nombre, tel, may){
 
 /* ================= HOY ================= */
 function todos(){
-  const now = Date.now();
-  return S.cots.filter(o => (o.estado === 'pendiente' || o.estado === 'respondio') && (o.toques||0) < 3 && o.proximo && new Date(o.proximo).getTime() <= now + 1000)
+  return S.cots.filter(o => (o.estado === 'pendiente' || o.estado === 'respondio') && (o.toques||0) < 3 && o.proximo && dkey(o.proximo) <= dkey())
     .sort((a,b) => a.proximo < b.proximo ? -1 : 1);
 }
 function dormidos(){
   return S.clientes.filter(c => isDormido(c) && !(c.dormContact && daysAgo(c.dormContact) < 30)).slice(0, 5);
+}
+// Ganancia de una venta: precio cobrado (con el descuento repartido) menos el costo, solo en productos con costo cargado
+function ganOf(o){
+  const f = num(o.subtotal) > 0 ? num(o.total) / num(o.subtotal) : 1;
+  let gan = 0, conCosto = false, montoConCosto = 0;
+  (o.lineas||[]).forEach(l => { if(num(l.costo) > 0){ conCosto = true; const cobrado = num(l.precio) * f * num(l.cant); montoConCosto += cobrado; gan += cobrado - num(l.costo) * num(l.cant); } });
+  return {gan, conCosto, montoConCosto};
 }
 function renderHoy(){
   const hoy = dkey();
@@ -308,7 +322,7 @@ function renderHoy(){
   const cotHoy = S.cots.filter(o => dkey(o.fecha) === hoy);
   const abiertas = S.cots.filter(o => o.estado === 'pendiente' || o.estado === 'respondio');
   let gan = 0, conCosto = false;
-  vend.forEach(o => o.lineas.forEach(l => { if(l.costo > 0){ conCosto = true; gan += (num(l.precio) - num(l.costo)) * l.cant; } }));
+  vend.forEach(o => { const g = ganOf(o); if(g.conCosto){ conCosto = true; gan += g.gan; } });
   const hora = new Date().getHours();
   const saludo = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
   $('#screenSub').textContent = `${saludo}${S.cfg.negocio ? ', ' + S.cfg.negocio : ''} · ${new Date().toLocaleDateString('es', {weekday:'long', day:'numeric', month:'long'})}`;
@@ -356,7 +370,7 @@ function bindHoy(){
       openWa(o.tel, t);
       o.toques = (o.toques||0) + 1;
       o.proximo = o.toques < 3 ? addDays(o.fecha, SEG_DIAS[o.toques]) : null;
-      if(new Date(o.proximo||0) < new Date()) o.proximo = addDays(new Date().toISOString(), 1);
+      if(o.proximo && dkey(o.proximo) <= dkey()) o.proximo = addDays(new Date().toISOString(), 1);
       save(); renderHoy();
       toast(o.toques < 3 ? `Listo. Te lo vuelvo a recordar el ${fmtDate(o.proximo)}.` : 'Listo. Fue el último recordatorio.');
     }
@@ -465,7 +479,7 @@ function openCustom(nombre){
   $('#cuC').onclick = closeSheet;
   $('#cuOk').onclick = () => {
     const n = $('#cuN').value.trim(), p = num($('#cuP').value, NaN), q = num($('#cuQ').value, 1);
-    if(!n){ toast('Escribe qué es'); return; } if(!(p >= 0)){ toast('Escribe el precio'); return; }
+    if(!n){ toast('Escribe qué es'); return; } if(!(p >= 0)){ toast('Escribe el precio'); return; } if(!(q > 0)){ toast('La cantidad tiene que ser mayor que cero'); return; }
     if($('#cuSave').checked){ const np = {id:'p'+uid(), nombre:n, precio:p, emoji:'🏷️', cat:'', codigo:''}; S.productos.push(np); S.carrito.lineas.push({pid:np.id, cant:q}); }
     else S.carrito.lineas.push({pid:null, nombre:n, precio:p, cant:q});
     save(); closeSheet(); qText=''; $('#q').value=''; renderCotizar(); toast('Agregado ✔');
@@ -484,11 +498,12 @@ function openPersonalizado(){
     <label class="f">Desgaste y otros gastos</label><div class="pref"><span class="cur">${esc(cur())}</span><input class="in" id="peD" inputmode="decimal" placeholder="Luz, gas, equipo…"></div>
     <div class="totbox" id="peR"></div>
     <div class="btns two"><button class="btn ghost" id="peC">Cancelar</button><button class="btn dark" id="peOk">Agregar a la cotización</button></div>`);
-  let precio = 0;
+  let precio = 0, costoBase = 0;
   const upd = () => {
     const m = num($('#peM').value,0), h = num($('#peH').value,0), v = num($('#peV').value,0), d = num($('#peD').value,0);
     const t = h * v, base = m + t + d, conDem = base * (1 + num(c.demasia,10)/100), p = conDem * num(c.mult,2);
     precio = Math.ceil(p - 1e-9); // hacia arriba, a un número entero
+    costoBase = m + d; // lo que sale de su bolsillo (su tiempo es parte de la ganancia)
     $('#peR').innerHTML = `<div class="lbl">Precio sugerido</div><div class="big">${money(precio)}</div>
       <div class="sub">Costo ${money(base)} → con ${fmtIn(num(c.demasia,10))} % por errores ${money(conDem)} → × ${fmtIn(num(c.mult,2))}</div>
       ${num($('#peV').value,0)?'':'<div class="sub" style="color:#FDBA74">Escribe cuánto vale tu hora: tu tiempo también se cobra.</div>'}`;
@@ -499,7 +514,7 @@ function openPersonalizado(){
     const n = $('#peN').value.trim() || 'Producto personalizado';
     if(!(precio > 0)){ toast('Completa los costos'); return; }
     const v = num($('#peV').value, 0); if(v > 0 && v !== num(c.hora,0)){ c.hora = v; }
-    S.carrito.lineas.push({pid:null, nombre:n, precio, cant:1}); save(); closeSheet(); renderCotizar(); toast('Agregado ✔');
+    S.carrito.lineas.push({pid:null, nombre:n, precio, cant:1, costo:costoBase}); save(); closeSheet(); renderCotizar(); toast('Agregado ✔');
   };
 }
 
@@ -534,7 +549,7 @@ function openQuote(){
         <label class="f" for="qEnt">Fecha de entrega</label><input class="in" type="date" id="qEnt" value="${esc(c.entrega)}">
         <label class="f" for="qNota">Nota para el cliente</label><input class="in" id="qNota" value="${esc(c.nota)}" placeholder="Ej.: Se entrega en tienda" autocomplete="off">
         <div style="height:12px"></div></details>
-      <div class="totbox"><div class="lbl">Total</div><div class="big">${money(q.total)}${q.desc?`<span class="strike">${money(q.subtotal)}</span>`:''}</div>
+      <div class="totbox" id="qTot"><div class="lbl">Total</div><div class="big">${money(q.total)}${q.desc?`<span class="strike">${money(q.subtotal)}</span>`:''}</div>
         <div class="sub">${fmtIn(q.unidades)} ${q.unidades===1?'unidad':'unidades'}${q.anticipo?` · anticipo ${money(q.anticipo)}`:''}</div></div>
       <h3>Así le llega</h3>
       <div class="msgbox" id="qMsg"></div>
@@ -542,22 +557,30 @@ function openQuote(){
         <button class="btn wa" id="qSend">Enviar por WhatsApp</button>
         ${has('pro')?`<button class="btn dark" id="qImg">📄 Enviar como imagen con mi logo</button>`:''}
         <div class="btns two" style="margin-top:0"><button class="btn ghost" id="qCopy">📋 Copiar</button><button class="btn ghost" id="qSave">💾 Solo guardar</button></div>
+        <button class="btn ghost" id="qSold">✅ Ya me compró (venta en el local)</button>
       </div>`);
     $('#qMsg').textContent = buildMessage(q, {cliente:cartClientName(), entrega:c.entrega, nota:c.nota});
   };
   const refreshMsg = () => { const c = S.carrito; $('#qMsg').textContent = buildMessage(cartCalc(), {cliente:cartClientName(), entrega:c.entrega, nota:c.nota}); };
+  const refreshTot = () => {
+    const q = cartCalc();
+    $$('#qLines .qline').forEach(row => { const l = S.carrito.lineas[+row.dataset.i]; if(!l) return; const pr = linePrice(l); row.querySelector('.t2').innerHTML = `${money(pr)} c/u · <b>${money(pr * l.cant)}</b>`; });
+    $('#qTot').innerHTML = `<div class="lbl">Total</div><div class="big">${money(q.total)}${q.desc?`<span class="strike">${money(q.subtotal)}</span>`:''}</div><div class="sub">${fmtIn(q.unidades)} ${q.unidades===1?'unidad':'unidades'}${q.anticipo?` · anticipo ${money(q.anticipo)}`:''}</div>`;
+    refreshMsg(); renderCartBar();
+  };
+  let busy = false;
   draw();
   const el = $('#sheet');
   el.oninput = e => {
     const t = e.target, c = S.carrito;
-    if(t.dataset.q === 'cant'){ const i = +t.closest('.qline').dataset.i; c.lineas[i].cant = Math.max(0, num(t.value, 0)); save(); return; }
+    if(t.dataset.q === 'cant'){ const i = +t.closest('.qline').dataset.i; c.lineas[i].cant = Math.max(0, num(t.value, 0)); save(); refreshTot(); return; }
     if(t.id === 'qNom'){ c.nuevoNombre = t.value; save(); refreshMsg(); }
     if(t.id === 'qTel'){ c.nuevoTel = t.value; save(); }
     if(t.id === 'qNota'){ c.nota = t.value; save(); refreshMsg(); }
   };
   el.onchange = e => {
     const t = e.target, c = S.carrito;
-    if(t.dataset.q === 'cant'){ c.lineas = c.lineas.filter(x => x.cant > 0); save(); draw(); renderCotizar(); }
+    if(t.dataset.q === 'cant'){ if(c.lineas.some(x => !(x.cant > 0))){ c.lineas = c.lineas.filter(x => x.cant > 0); save(); draw(); renderCotizar(); } else { save(); renderCotizar(); } }
     if(t.id === 'qCli'){ c.clienteId = t.value; save(); draw(); renderCotizar(); }
     if(t.id === 'qMay'){ c.nuevoMay = t.checked; save(); draw(); renderCotizar(); }
     if(t.id === 'qAnt'){ c.antOn = t.checked; save(); draw(); }
@@ -571,25 +594,36 @@ function openQuote(){
     if(e.target.id === 'qSend'){ const o = saveQuote(); if(o){ openWa(o.tel, o.mensaje); finishQuote(o); } }
     if(e.target.id === 'qCopy'){ copy($('#qMsg').textContent, 'Mensaje copiado'); }
     if(e.target.id === 'qSave'){ const o = saveQuote(); if(o) finishQuote(o); }
-    if(e.target.id === 'qImg'){ const o = saveQuote(); if(o){ shareImage(o).then(() => finishQuote(o)); } }
+    if(e.target.id === 'qImg'){
+      if(busy) return; busy = true; e.target.disabled = true;
+      const o = saveQuote(true);
+      if(!o){ busy = false; e.target.disabled = false; return; }
+      shareImage(o).then(ok => { busy = false; const b = $('#qImg'); if(b) b.disabled = false; if(ok){ commitQuote(o); finishQuote(o); } });
+    }
+    if(e.target.id === 'qSold'){
+      const o = saveQuote(); if(!o) return;
+      setEstado(o, 'vendido'); S.carrito = freshCart(); save(true); closeSheet(); qText=''; $('#q').value='';
+      renderCotizar(); renderHoy(); toast(`¡Venta anotada! ${money(o.total)} 🎉`);
+    }
   };
 }
-function saveQuote(){
+function saveQuote(dry){
   const c = S.carrito, q = cartCalc();
   if(!q.lineas.length){ toast('Agrega al menos un producto'); return null; }
   let cl = c.clienteId ? client(c.clienteId) : findOrCreateClient(c.nuevoNombre, c.nuevoTel, c.nuevoMay);
   const now = new Date().toISOString();
   const o = {
-    id:'q'+uid(), num:S.cfg.nextNum++, fecha:now,
+    id:'q'+uid(), num: dry ? S.cfg.nextNum : S.cfg.nextNum++, fecha:now,
     clienteId: cl ? cl.id : '', cliente: cl ? cl.nombre : '', tel: cl ? cl.tel : '',
-    lineas: q.lineas.map(l => ({pid:l.pid||null, nombre:l.nombre, precio:l.precio, cant:l.cant, costo: l.pid && product(l.pid) ? num(product(l.pid).costo, 0) : 0})),
+    lineas: q.lineas.map(l => ({pid:l.pid||null, nombre:l.nombre, precio:l.precio, cant:l.cant, costo: l.pid && product(l.pid) ? num(product(l.pid).costo, 0) : num(l.costo, 0)})),
     subtotal:q.subtotal, descPct:q.descPct, desc:q.desc, total:q.total, anticipo:q.anticipo, pct:q.pct,
     entrega:c.entrega, nota:c.nota, may:q.may, estado:'pendiente', fechaVenta:null, toques:0, proximo:addDays(now, SEG_DIAS[0]), stockAplicado:false
   };
   o.mensaje = buildMessage(q, {cliente:o.cliente, entrega:o.entrega, nota:o.nota});
-  S.cots.unshift(o);
+  if(!dry) S.cots.unshift(o);
   return o;
 }
+function commitQuote(o){ S.cfg.nextNum = Math.max(S.cfg.nextNum, o.num + 1); if(!S.cots.includes(o)) S.cots.unshift(o); }
 function finishQuote(o){
   S.carrito = freshCart(); save(true); closeSheet(); qText=''; $('#q').value='';
   renderCotizar(); renderHoy();
@@ -613,11 +647,19 @@ async function quoteCanvas(o){
   const rows = o.lineas.map(l => ({l, lines: wrapText(ctx, l.nombre, W - P*2 - 340)}));
   const datos = (S.cfg.proDatos||'').trim(), pago = (S.cfg.proPago||'').trim();
   ctx.font = F(400, 28); const pagoLines = pago ? pago.split('\n').flatMap(x => wrapText(ctx, x, W - P*2 - 48)) : [];
-  let H = 300 + 150 + 70 + rows.reduce((a,r) => a + 30 + r.lines.length * 42, 0) + 60 + (o.desc?100:0) + 140 + (o.anticipo?90:0) + 70 + (o.entrega?50:0) + (pagoLines.length ? 90 + pagoLines.length * 40 : 0) + 120;
+  const rowH = r => Math.max(r.lines.length * 42, 80) + 34;
+  ctx.font = F(500, 26); const notaLines = o.nota ? wrapText(ctx, o.nota, W - P*2) : [];
+  let H = 300 + 260 + 150 + 70 + rows.reduce((a,r) => a + rowH(r), 0) + 60 + notaLines.length * 40 + (o.desc?100:0) + 140 + (o.anticipo?90:0) + 70 + (o.entrega?50:0) + (pagoLines.length ? 90 + pagoLines.length * 40 : 0) + 120;
   c.width = W; c.height = H;
   ctx.fillStyle = '#FFF8EF'; ctx.fillRect(0, 0, W, H);
-  // banda superior
-  ctx.fillStyle = '#1E293B'; ctx.fillRect(0, 0, W, 280);
+  // banda superior (crece si el nombre o los datos ocupan más líneas)
+  ctx.font = F(800, 54, 'Poppins');
+  const txPre = logo ? P + 168 + 60 : P;
+  const negPre = wrapText(ctx, S.cfg.negocio || 'Mi negocio', W - txPre - 220).slice(0, 2);
+  ctx.font = F(400, 26);
+  const datPre = datos ? wrapText(ctx, datos.replace(/\n/g,' · '), W - txPre - 120).slice(0, 2) : [];
+  const band = Math.max(280, 130 + (negPre.length - 1) * 60 + datPre.length * 34 + 50);
+  ctx.fillStyle = '#1E293B'; ctx.fillRect(0, 0, W, band);
   ctx.fillStyle = '#F97316'; ctx.beginPath(); ctx.arc(W - 40, 30, 150, 0, Math.PI*2); ctx.fill();
   let tx = P;
   if(logo){
@@ -631,25 +673,24 @@ async function quoteCanvas(o){
   negLines.forEach((t, i) => ctx.fillText(t, tx, 130 + i * 60));
   if(datos){ ctx.fillStyle = '#CBD5E1'; ctx.font = F(400, 26); wrapText(ctx, datos.replace(/\n/g,' · '), W - tx - 120).slice(0,2).forEach((t,i) => ctx.fillText(t, tx, 130 + negLines.length*60 + i*34)); }
   // título
-  let y = 360;
+  let y = band + 80;
   ctx.fillStyle = '#EA580C'; ctx.font = F(800, 30, 'Poppins'); ctx.fillText(`COTIZACIÓN N.º ${o.num}`, P, y);
   ctx.fillStyle = '#64748B'; ctx.font = F(500, 28); ctx.textAlign = 'right'; ctx.fillText(fmtDateLong(o.fecha), W - P, y); ctx.textAlign = 'left';
-  y += 54; ctx.fillStyle = '#1E293B'; ctx.font = F(700, 38, 'Poppins'); ctx.fillText(o.cliente ? `Para: ${o.cliente}` : 'Cotización', P, y);
+  y += 54; ctx.fillStyle = '#1E293B'; ctx.font = F(700, 38, 'Poppins'); wrapText(ctx, o.cliente ? `Para: ${o.cliente}` : 'Cotización', W - P*2).slice(0, 2).forEach((t, i) => { if(i) y += 46; ctx.fillText(t, P, y); });
   // tabla
-  y += 50; ctx.fillStyle = '#fff'; const tTop = y; const tH = rows.reduce((a,r) => a + 30 + r.lines.length*42, 0) + 70;
+  y += 50; ctx.fillStyle = '#fff'; const tTop = y; const tH = rows.reduce((a,r) => a + rowH(r), 0) + 64;
   roundRect(ctx, P - 16, tTop, W - P*2 + 32, tH, 24); ctx.fill();
   ctx.fillStyle = '#64748B'; ctx.font = F(700, 22); y += 44;
   ctx.fillText('CANT.', P + 8, y); ctx.fillText('PRODUCTO', P + 130, y); ctx.textAlign = 'right'; ctx.fillText('IMPORTE', W - P - 8, y); ctx.textAlign = 'left';
-  y += 10;
+  y += 16;
   rows.forEach((r, i) => {
-    y += 24;
-    if(i){ ctx.strokeStyle = '#F3E8D6'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(P + 8, y - 12); ctx.lineTo(W - P - 8, y - 12); ctx.stroke(); }
-    y += 18;
-    ctx.fillStyle = '#1E293B'; ctx.font = F(700, 34); ctx.fillText(fmtIn(r.l.cant), P + 8, y + 12);
-    ctx.font = F(500, 34); r.lines.forEach((t, k) => ctx.fillText(t, P + 130, y + 12 + k*42));
-    ctx.font = F(700, 34); ctx.textAlign = 'right'; ctx.fillText(money(r.l.precio * r.l.cant), W - P - 8, y + 12);
-    ctx.font = F(400, 24); ctx.fillStyle = '#64748B'; ctx.fillText(`${money(r.l.precio)} c/u`, W - P - 8, y + 46); ctx.textAlign = 'left';
-    y += r.lines.length * 42 - 12;
+    if(i){ ctx.strokeStyle = '#F3E8D6'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(P + 8, y); ctx.lineTo(W - P - 8, y); ctx.stroke(); }
+    const ty = y + 50;
+    ctx.fillStyle = '#1E293B'; ctx.font = F(700, 34); ctx.fillText(fmtIn(r.l.cant), P + 8, ty);
+    ctx.font = F(500, 34); r.lines.forEach((t, k) => ctx.fillText(t, P + 130, ty + k*42));
+    ctx.font = F(700, 34); ctx.textAlign = 'right'; ctx.fillText(money(r.l.precio * r.l.cant), W - P - 8, ty);
+    ctx.font = F(400, 24); ctx.fillStyle = '#64748B'; ctx.fillText(`${money(r.l.precio)} c/u`, W - P - 8, ty + 36); ctx.textAlign = 'left';
+    y += rowH(r);
   });
   y = tTop + tH + 40;
   if(o.desc){
@@ -670,7 +711,7 @@ async function quoteCanvas(o){
   const v = Math.round(num(S.cfg.validez, 0));
   if(v > 0){ ctx.fillText(`Precios válidos hasta el ${fmtDateLong(addDays(o.fecha, v))}.`, P, y); y += 44; }
   if(o.entrega){ ctx.fillText(`Entrega: ${fmtDateLong(o.entrega)}`, P, y); y += 44; }
-  if(o.nota){ ctx.fillText(o.nota, P, y); y += 44; }
+  notaLines.forEach(t => { ctx.fillText(t, P, y); y += 40; }); if(notaLines.length) y += 4;
   if(pagoLines.length){
     y += 16; ctx.fillStyle = '#FFEDD5'; roundRect(ctx, P - 16, y, W - P*2 + 32, 70 + pagoLines.length*40, 24); ctx.fill();
     ctx.fillStyle = '#7C2D12'; ctx.font = F(700, 24); ctx.fillText('FORMAS DE PAGO', P + 12, y + 44);
@@ -691,15 +732,22 @@ async function shareImage(o){
   const file = new File([blob], name, {type:'image/png'});
   const text = fillTpl(S.cfg.saludo, {nombre:firstName(o.cliente)}) + ` Te paso tu cotización por ${money(o.total)}. ${S.cfg.cierre||''}`;
   if(navigator.canShare && navigator.canShare({files:[file]})){
-    try { await navigator.share({files:[file], text}); return; } catch(e){ if(e && e.name === 'AbortError') return; }
+    try { await navigator.share({files:[file], text}); return true; } catch(e){ if(e && e.name === 'AbortError'){ toast('No se envió. La cotización sigue abierta.'); return false; } }
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 3000);
   toast('Imagen descargada. Adjúntala en el chat del cliente.');
+  return true;
+}
+async function previewImage(o){
+  toast('Armando el ejemplo…');
+  const cv = await quoteCanvas(o);
+  sheet(`<div class="grab"></div><h2>👀 Así se ve</h2><img src="${cv.toDataURL('image/png')}" alt="Ejemplo de cotización" style="width:100%;border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.12)"><div class="btns"><button class="btn dark" id="pvOk">Cerrar</button></div>`);
+  $('#pvOk').onclick = closeSheet;
 }
 
 /* ================= HISTORIAL ================= */
-let histFilter = 'todas', hText = '';
+let histFilter = 'todas', hText = '', histMax = 60;
 function setEstado(o, estado){
   const was = o.estado;
   if(was === estado) return;
@@ -728,12 +776,12 @@ function renderHistorial(){
     <div class="stat"><span>Vendido</span><b>${money(sum(vendMes))}</b><span>${vendMes.length} ${vendMes.length===1?'venta':'ventas'}</span></div>
     <div class="stat light"><span>Cotizado</span><b>${money(sum(mes))}</b><span>${mes.length} ${mes.length===1?'cotización':'cotizaciones'}</span></div>
     <div class="stat light"><span>Por cerrar</span><b>${money(sum(abiertas))}</b><span>${abiertas.length} ${abiertas.length===1?'abierta':'abiertas'}</span></div>
-    <div class="stat light"><span>De cada 10 cotizaciones</span><b>${mes.length ? Math.round(tasa/10) : '—'}</b><span>terminan en venta</span></div>`;
+    <div class="stat light"><span>Cotizaciones vendidas</span><b>${mes.length ? `${mes.filter(o => o.estado === 'vendido').length} de ${mes.length}` : '—'}</b><span>${mes.length ? `${tasa} % de lo cotizado este mes` : 'todavía no cotizaste este mes'}</span></div>`;
   $('#histFilter').innerHTML = [['todas','Todas'], ...Object.entries(ESTADOS)].map(([k,v]) => `<button class="chip${histFilter===k?' on':''}" data-f="${k}">${v}${k!=='todas'?` (${S.cots.filter(o=>o.estado===k).length})`:''}</button>`).join('');
   const qn = norm(hText);
   const list = S.cots.filter(o => (histFilter==='todas' || o.estado===histFilter) && (!qn || norm(o.cliente).includes(qn) || String(o.num) === hText.trim()));
   if(!list.length){ $('#histList').innerHTML = `<div class="empty"><div class="e">🗒️</div>${S.cots.length ? 'No hay cotizaciones aquí.' : 'Todavía no hiciste cotizaciones.<br>Ve a Cotizar y arma la primera.'}</div>`; return; }
-  $('#histList').innerHTML = list.slice(0, 150).map(o => `
+  $('#histList').innerHTML = list.slice(0, histMax).map(o => `
     <div class="order" data-id="${esc(o.id)}">
       <div class="hd">
         <div><div style="font-weight:700">${esc(o.cliente || 'Sin nombre')} <span class="badge b-${o.estado}">${ESTADOS[o.estado]}</span></div>
@@ -748,7 +796,7 @@ function renderHistorial(){
         ${has('pro')?`<button class="iconbtn" data-h="img" aria-label="Imagen" style="height:42px;flex:none">📄</button>`:''}
         <button class="iconbtn" data-h="del" aria-label="Borrar" style="height:42px;flex:none">🗑️</button>
       </div>
-    </div>`).join('');
+    </div>`).join('') + (list.length > histMax ? `<button class="btn ghost" id="histMore">Ver más (quedan ${list.length - histMax})</button>` : '');
 }
 function repeatCot(o){
   S.carrito = freshCart();
@@ -758,7 +806,8 @@ function repeatCot(o){
 }
 function bindHistorial(){
   $('#hq').addEventListener('input', e => { hText = e.target.value; renderHistorial(); });
-  $('#histFilter').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if(!b) return; histFilter = b.dataset.f; renderHistorial(); });
+  $('#histFilter').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if(!b) return; histFilter = b.dataset.f; histMax = 60; renderHistorial(); });
+  $('#histList').addEventListener('click', e => { if(e.target.id === 'histMore'){ histMax += 60; renderHistorial(); } });
   $('#histList').addEventListener('click', e => {
     const card = e.target.closest('.order'); if(!card) return;
     const o = S.cots.find(x => x.id === card.dataset.id); if(!o) return;
@@ -823,7 +872,7 @@ function openClient(id){
     if(id2 === 'clC') closeSheet();
     if(id2 === 'clOk' && commit()){ closeSheet(); renderClientes(); toast('Cliente guardado ✔'); }
     if(id2 === 'clWa'){ read(); openWa(c.tel, fillTpl(S.cfg.saludo, {nombre:firstName(c.nombre)})); }
-    if(id2 === 'clCot' && commit()){ S.carrito.clienteId = c.id; save(); closeSheet(); go('cotizar'); toast(`Cotización para ${c.nombre}`); }
+    if(id2 === 'clCot' && commit()){ if(S.carrito.lineas.length && S.carrito.clienteId !== c.id && confirm('Tienes una cotización a medias. ¿La empiezo de cero para este cliente?')) S.carrito = freshCart(); S.carrito.clienteId = c.id; save(); closeSheet(); go('cotizar'); toast(`Cotización para ${c.nombre}`); }
     if(id2 === 'clDel' && confirm('¿Borrar este cliente? Sus cotizaciones quedan en el historial.')){ S.clientes = S.clientes.filter(x => x.id !== c.id); if(S.carrito.clienteId === c.id) S.carrito.clienteId = ''; save(); closeSheet(); renderClientes(); }
   };
 }
@@ -868,7 +917,7 @@ function resizeImage(file, max=280, type='image/jpeg', q=.75){
 }
 function openProduct(id, preset){
   const isNew = !id;
-  const p = isNew ? Object.assign({id:'p'+uid(), nombre:'', precio:null, costo:null, foto:'', emoji:'🏷️', cat:'', codigo:'', stockOn:false, stock:0, min:0, prov:''}, preset||{}) : clone(product(id));
+  const p = isNew ? Object.assign({id:'p'+uid(), nombre:'', precio:null, costo:null, foto:'', emoji:'🏷️', cat:'', codigo:'', stockOn:false, stock:0, min:0, prov:''}, preset||{}) : Object.assign(clone(product(id)), preset||{});
   const catList = cats().filter(c => c !== 'Todos');
   const draw = () => {
     sheet(`<div class="grab"></div><h2>${isNew?'Nuevo producto':'Editar producto'}</h2>
@@ -910,7 +959,7 @@ function openProduct(id, preset){
   el.onclick = e => {
     if(e.target.id === 'pFotoBtn'){ $('#pFoto').click(); return; }
     if(e.target.id === 'pFotoDel'){ p.foto = ''; draw(); return; }
-    if(e.target.id === 'pScan'){ const keep = clone(p); openScanner(code => { keep.codigo = code; closeSheet(); openProduct(isNew?null:keep.id, isNew?keep:null); if(!isNew){ const pp = product(keep.id); pp.codigo = code; save(); } }); return; }
+    if(e.target.id === 'pScan'){ const keep = clone(p); openScanner(code => { keep.codigo = code; closeSheet(); openProduct(isNew?null:keep.id, keep); const otro = S.productos.find(x => x.id !== keep.id && String(x.codigo||'') === code); if(otro) toast(`Ojo: ese código ya lo tiene "${otro.nombre}"`); }); return; }
     const b = e.target.closest('[data-x]'); if(!b) return;
     const x = b.dataset.x;
     if(x === 'cancel') closeSheet();
@@ -939,10 +988,10 @@ function openQuickPrices(){
   sheet(`<div class="grab"></div><h2>💲 Poner precios</h2><p class="muted" style="margin:0 0 8px">Escribe el precio de cada uno. Se guarda solo. Los que no vendes, déjalos vacíos o bórralos después.</p>
     <div id="qpList">${list.map(p => `<div class="todo" data-pid="${esc(p.id)}">${thumbHtml(p).replace('class="thumb"','class="thumb" style="width:40px;height:40px;font-size:20px"')}<div class="grow"><div class="t1" style="font-weight:600;font-size:15px">${esc(p.nombre)}</div></div>
       <div class="pref" style="width:130px;flex:none"><span class="cur">${esc(cur())}</span><input class="in" inputmode="decimal" value="${hasPrice(p)?fmtIn(num(p.precio)):''}" style="min-height:46px;text-align:right"></div></div>`).join('')}</div>
-    <div class="btns"><button class="btn dark" id="qpOk">Listo</button></div>`);
+    <div class="btns"><button class="btn dark" id="qpOk">Listo</button></div>`, {onClose: () => { renderProductos(); renderCotizar(); }});
   $('#qpList').oninput = e => { const row = e.target.closest('[data-pid]'); const p = product(row.dataset.pid); const v = e.target.value.trim(); p.precio = v === '' ? null : num(v, null); save(); };
   $('#qpList').onkeydown = e => { if(e.key === 'Enter'){ const ins = $$('#qpList input'); const i = ins.indexOf(e.target); if(ins[i+1]) ins[i+1].focus(); } };
-  $('#qpOk').onclick = () => { closeSheet(); renderProductos(); };
+  $('#qpOk').onclick = () => closeSheet();
 }
 function openRubros(after){
   let sel = null, modo = 'sumar';
@@ -1183,7 +1232,7 @@ function bindAjustes(){
     const id = e.target.id;
     if(id === 'logoBtn') $('#logoFile').click();
     if(id === 'logoDel'){ S.cfg.logo = ''; save(); renderAjustes(); }
-    if(id === 'proPrev'){ const demo = {num:S.cfg.nextNum, fecha:new Date().toISOString(), cliente:'Ana López', lineas:[{nombre:'Producto de ejemplo', cant:3, precio:120},{nombre:'Otro producto con un nombre más largo para ver cómo queda', cant:1, precio:450}], subtotal:810, desc:0, descPct:0, total:810, anticipo:405, pct:50, entrega:'', nota:''}; shareImage(demo); }
+    if(id === 'proPrev'){ const demo = {num:S.cfg.nextNum, fecha:new Date().toISOString(), cliente:'Ana López', lineas:[{nombre:'Producto de ejemplo', cant:3, precio:120},{nombre:'Otro producto con un nombre más largo para ver cómo queda', cant:1, precio:450}], subtotal:810, desc:0, descPct:0, total:810, anticipo:405, pct:50, entrega:'', nota:''}; previewImage(demo); }
     if(id === 'a-codeOk'){ if(tryCode($('#a-code').value)) $('#a-code').value = ''; }
     if(id === 'exportData') exportData();
     if(id === 'importData') $('#importFile').click();
@@ -1210,16 +1259,17 @@ function tryCode(v){
   return true;
 }
 async function exportData(){
-  S.cfg.lastBackup = new Date().toISOString(); save(true);
+  const prevBackup = S.cfg.lastBackup;
+  S.cfg.lastBackup = new Date().toISOString();
   const blob = new Blob([JSON.stringify(S)], {type:'application/json'});
   const name = 'cotizaya-respaldo-' + dkey() + '.json';
   const file = new File([blob], name, {type:'application/json'});
   if(navigator.canShare && /android|iphone|ipad/i.test(navigator.userAgent) && navigator.canShare({files:[file]})){
-    try { await navigator.share({files:[file], title:'Respaldo de CotizaYa'}); toast('Respaldo listo ✔ Guárdalo en tu WhatsApp o correo.'); renderAll(); return; } catch(e){ if(e && e.name === 'AbortError') return; }
+    try { await navigator.share({files:[file], title:'Respaldo de CotizaYa'}); save(true); toast('Respaldo listo ✔ Guárdalo en tu WhatsApp o correo.'); renderAll(); return; } catch(e){ if(e && e.name === 'AbortError'){ S.cfg.lastBackup = prevBackup; toast('No se guardó el respaldo.'); return; } }
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  toast('Respaldo descargado ✔'); renderAll();
+  save(true); toast('Respaldo descargado ✔'); renderAll();
 }
 
 /* ================= INSTALAR ================= */
@@ -1263,7 +1313,7 @@ function openWelcome(){
     <input class="in" id="w-neg" value="${esc(S.cfg.negocio)}" placeholder="Ej.: Papelería Lupita" autocomplete="off">
     <label class="f">3. ¿Qué vendes? <span class="muted small">(te cargo productos de ejemplo)</span></label>
     <div class="grid2" id="w-rub">${RUBROS.map(x => `<button class="chip${rub===x.id?' on':''}" data-rb="${x.id}" style="min-height:52px;white-space:normal;border-radius:16px">${x.emoji} ${x.nombre}</button>`).join('')}<button class="chip${rub==='no'?' on':''}" data-rb="no" style="min-height:52px;white-space:normal;border-radius:16px">✍️ Prefiero cargar los míos</button></div>
-    <div class="btns"><button class="btn" id="w-ok">Empezar</button></div>`);
+    <div class="btns"><button class="btn" id="w-ok">Empezar</button></div>`, {locked:true});
   draw();
   $('#sheet').onchange = e => {
     if(e.target.id === 'w-pais'){ applyPais(e.target.value); S.cfg.negocio = $('#w-neg').value; draw(); }
