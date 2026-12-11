@@ -39,7 +39,7 @@ function monthData(ym){
   return {
     ym, vend, cot, total, totalPrev, gan, desc, porDia,
     cobertura: total > 0 ? montoConCosto / total : 0,
-    ticket: vend.length ? total / vend.length : 0,
+    ticket: vend.length ? Math.round(total / vend.length) : 0,
     cotTotal: cot.reduce((a,o) => a + num(o.total), 0),
     cierre: cot.length ? vendidasDeCot / cot.length : null,
     clientes: Object.values(cl).sort((a,b) => b.monto - a.monto),
@@ -76,9 +76,9 @@ function openReport(){
   const extra = [D.margen100 != null ? `De cada ${money(100)} que vendiste, te quedaron unos <b>${money(D.margen100)}</b>.` : '', D.diaFuerte ? `Tu día más fuerte de la semana es el <b>${D.diaFuerte}</b>.` : ''].filter(Boolean);
   sheet(`<div class="grab"></div>
     <div class="row" style="align-items:center;justify-content:space-between;margin-bottom:6px">
-      <button class="iconbtn" id="rpPrev" aria-label="Mes anterior">◀</button>
-      <h2 style="margin:0;text-align:center">📊 ${monthName(D.ym)}</h2>
-      <button class="iconbtn" id="rpNext" aria-label="Mes siguiente"${D.ym >= hoyYm ? ' disabled style="opacity:.3"' : ''}>▶</button>
+      <button class="iconbtn" id="rpPrev" aria-label="Mes anterior" style="flex:none;width:48px">◀</button>
+      <h2 style="margin:0;text-align:center;flex:1">📊 ${monthName(D.ym)}</h2>
+      <button class="iconbtn" id="rpNext" aria-label="Mes siguiente" style="flex:none;width:48px${D.ym >= hoyYm ? ';opacity:.3" disabled' : '"'}>▶</button>
     </div>
     ${!D.vend.length && !D.cot.length ? `<div class="empty"><div class="e">📭</div>No hay ventas ni cotizaciones en este mes.</div>` : `
     <div class="statgrid">
@@ -137,7 +137,8 @@ async function reportCanvas(D){
   const W = 1080, P = 64, c = document.createElement('canvas'), ctx = c.getContext('2d');
   const F = (w, s, f='Inter') => `${w} ${s}px ${f}, system-ui, sans-serif`;
   const topC = D.clientes.slice(0,5), topP = D.productos.slice(0,5);
-  const H = 300 + 470 + (D.total ? 420 : 0) + (topC.length ? 110 + topC.length * 96 : 0) + (topP.length ? 110 + topP.length * 96 : 0) + 120;
+  const RH = 118;
+  const H = 300 + 470 + (D.total ? 500 : 0) + (topC.length ? 140 + topC.length * RH : 0) + (topP.length ? 140 + topP.length * RH : 0) + 120;
   c.width = W; c.height = H;
   ctx.fillStyle = '#FFF8EF'; ctx.fillRect(0, 0, W, H);
   // encabezado
@@ -172,23 +173,23 @@ async function reportCanvas(D){
     ctx.fillStyle = '#64748B'; ctx.font = F(500, 22); ctx.textAlign = 'center';
     [1, 5, 10, 15, 20, 25, n].forEach(d => ctx.fillText(String(d), gx + (d - 0.5) * bw, gy + gh + 36));
     ctx.textAlign = 'left';
-    if(D.mejorDia.v){ ctx.fillStyle = '#EA580C'; ctx.font = F(700, 24); ctx.fillText(`Mejor día: el ${D.mejorDia.d}, con ${money(D.mejorDia.v)}${D.diaFuerte ? ` · los ${D.diaFuerte.endsWith('s') ? D.diaFuerte : D.diaFuerte + 's'} vendes más` : ''}`, gx, gy + gh + 58 + 30); }
-    y += 420;
+    if(D.mejorDia.v){ ctx.fillStyle = '#EA580C'; ctx.font = F(700, 26); ctx.fillText(`Mejor día: el ${D.mejorDia.d}, con ${money(D.mejorDia.v)}${D.diaFuerte ? ` · los ${D.diaFuerte.endsWith('s') ? D.diaFuerte : D.diaFuerte + 's'} vendes más` : ''}`, gx, gy + gh + 118); }
+    y += 500;
   }
   const ranking = (titulo, list, sub) => {
     if(!list.length) return;
     ctx.fillStyle = '#1E293B'; ctx.font = F(800, 34, 'Poppins'); ctx.fillText(titulo, P, y + 10); y += 40;
-    ctx.fillStyle = '#fff'; roundRect(ctx, P - 16, y, W - P*2 + 32, list.length * 96 + 30, 24); ctx.fill(); y += 30;
+    ctx.fillStyle = '#fff'; roundRect(ctx, P - 16, y, W - P*2 + 32, list.length * RH + 24, 24); ctx.fill(); y += 24;
     const mx = Math.max(1, ...list.map(x => x.monto));
     list.forEach((x, i) => {
       ctx.fillStyle = '#1E293B'; ctx.font = F(700, 28);
       const name = wrapText(ctx, `${i+1}. ${x.nombre}`, W - P*2 - 260)[0];
-      ctx.fillText(name, P + 8, y + 28);
-      ctx.textAlign = 'right'; ctx.font = F(800, 28, 'Poppins'); ctx.fillText(money(x.monto), W - P - 8, y + 28); ctx.textAlign = 'left';
-      ctx.fillStyle = '#FFEDD5'; roundRect(ctx, P + 8, y + 44, W - P*2 - 16, 14, 7); ctx.fill();
-      ctx.fillStyle = i === 0 ? '#F97316' : '#FDBA74'; roundRect(ctx, P + 8, y + 44, Math.max(14, (W - P*2 - 16) * x.monto / mx), 14, 7); ctx.fill();
-      ctx.fillStyle = '#64748B'; ctx.font = F(500, 22); ctx.fillText(sub(x), P + 8, y + 84);
-      y += 96;
+      ctx.fillText(name, P + 8, y + 40);
+      ctx.textAlign = 'right'; ctx.font = F(800, 28, 'Poppins'); ctx.fillText(money(x.monto), W - P - 8, y + 40); ctx.textAlign = 'left';
+      ctx.fillStyle = '#FFEDD5'; roundRect(ctx, P + 8, y + 56, W - P*2 - 16, 14, 7); ctx.fill();
+      ctx.fillStyle = i === 0 ? '#F97316' : '#FDBA74'; roundRect(ctx, P + 8, y + 56, Math.max(14, (W - P*2 - 16) * x.monto / mx), 14, 7); ctx.fill();
+      ctx.fillStyle = '#64748B'; ctx.font = F(500, 22); ctx.fillText(sub(x), P + 8, y + 98);
+      y += RH;
     });
     y += 70;
   };
