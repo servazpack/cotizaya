@@ -1,5 +1,5 @@
 // CotizaYa · service worker (funciona sin internet una vez abierta)
-const VERSION = 'cotizaya-v2';
+const VERSION = 'cotizaya-v3';
 const CORE = [
   './', './index.html', './app.js', './data.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'
@@ -35,8 +35,8 @@ self.addEventListener('fetch', e => {
 
   // Archivos de la app: primero la red (para recibir mejoras), si no hay conexión, la copia guardada
   e.respondWith(
-    fetch(req)
+    fetch(req, {cache: 'no-cache'})
       .then(res => { if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); } return res; })
-      .catch(() => caches.match(req).then(hit => hit || (req.mode === 'navigate' ? caches.match('./index.html') : undefined)))
+      .catch(() => caches.match(req, {ignoreSearch: true}).then(hit => hit || (req.mode === 'navigate' ? caches.match('./index.html') : undefined)))
   );
 });
