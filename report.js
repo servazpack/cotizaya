@@ -36,7 +36,14 @@ function monthData(ym){
     });
   });
   const vendidasDeCot = cot.filter(o => o.estado === 'vendido').length;
+  // cobros: lo que entró en el mes (pagos con fecha del mes; las ventas viejas sin pagos cuentan el día de la venta)
+  let cobrado = 0;
+  S.cots.forEach(o => { if(o.estado !== 'vendido') return;
+    if(Array.isArray(o.pagos)) o.pagos.forEach(p => { if(ymOf(p.fecha) === ym) cobrado += num(p.monto); });
+    else if(o.fechaVenta && ymOf(o.fechaVenta) === ym) cobrado += num(o.total); });
+  const deben = vend.reduce((a,o) => a + saldoOf(o), 0);
   return {
+    cobrado, deben,
     ym, vend, cot, total, totalPrev, gan, desc, porDia,
     cobertura: total > 0 ? montoConCosto / total : 0,
     ticket: vend.length ? Math.round(total / vend.length) : 0,
@@ -84,9 +91,10 @@ function openReport(){
     <div class="statgrid">
       <div class="stat wide big"><span>Vendido en el mes</span><b>${money(D.total)}</b><span>${D.vend.length} ${D.vend.length===1?'venta':'ventas'}${cambioTxt(D) ? ' · ' + cambioTxt(D) : ''}</span></div>
       <div class="stat light"><span>Te dejó (ganancia)</span>${ganTxt}</div>
+      <div class="stat light"><span>Cobrado en el mes</span><b>${money(D.cobrado)}</b><span>${D.deben > 0.004 ? `te deben ${money(D.deben)} de este mes` : 'todo lo vendido está cobrado'}</span></div>
       <div class="stat light"><span>Venta promedio</span><b>${money(D.ticket)}</b><span>por cada venta</span></div>
       <div class="stat light"><span>Cotizaste</span><b>${money(D.cotTotal)}</b><span>${D.cot.length} ${D.cot.length===1?'cotización':'cotizaciones'}</span></div>
-      <div class="stat light"><span>Cotizaciones vendidas</span><b>${D.cot.length ? `${D.vendidasDeCot} de ${D.cot.length}` : '—'}</b><span>${D.cot.length ? `${Math.round(D.cierre * 100)} % de lo cotizado` : 'sin cotizaciones'}</span></div>
+      <div class="stat light wide"><span>Cotizaciones vendidas</span><b>${D.cot.length ? `${D.vendidasDeCot} de ${D.cot.length}` : '—'}</b><span>${D.cot.length ? `${Math.round(D.cierre * 100)} % de lo cotizado` : 'sin cotizaciones'}</span></div>
     </div>
     ${extra.length ? `<div class="note blue" style="margin-top:12px">💡 <span>${extra.join(' ')}</span></div>` : ''}
     ${D.total ? `<h3 style="margin:18px 0 6px">📈 Ventas de cada día</h3>
@@ -272,6 +280,8 @@ function descargarExcel(D){
     ['Venta promedio', M(D.ticket)],
     ['Ganancia (te dejó)', D.cobertura > 0 ? M(D.gan) : 'Carga tus costos para verla'],
     ['Ganancia calculada sobre', D.cobertura > 0 ? `${Math.round(D.cobertura*100)} % de lo vendido` : ''],
+    ['Cobrado en el mes', M(D.cobrado)],
+    ['Te deben de las ventas del mes', M(D.deben)],
     ['Descuentos dados', M(D.desc)],
     ['Cotizaciones hechas', D.cot.length],
     ['Monto cotizado', M(D.cotTotal)],
@@ -281,15 +291,15 @@ function descargarExcel(D){
     ['Vendido el mes anterior', M(D.totalPrev)],
     ['Moneda', `${S.cfg.monedaCode || ''} (${cur()})`]
   ];
-  const ventas = [[Hh('Fecha'), Hh('N.º'), Hh('Cliente'), Hh('Productos'), Hh('Subtotal'), Hh('Descuento'), Hh('Total'), Hh('Ganancia'), Hh('Mayorista')]]
+  const ventas = [[Hh('Fecha'), Hh('N.º'), Hh('Cliente'), Hh('Productos'), Hh('Subtotal'), Hh('Descuento'), Hh('Total'), Hh('Pagado'), Hh('Debe'), Hh('Ganancia'), Hh('Mayorista')]]
     .concat(D.vend.map(o => { const g = ganOf(o); return [new Date(o.fechaVenta).toLocaleDateString('es', {day:'2-digit', month:'2-digit', year:'numeric'}), o.num, o.cliente || 'Sin nombre',
-      o.lineas.map(l => `${fmtIn(l.cant)} × ${l.nombre}`).join(' · '), M(o.subtotal), M(o.desc), M(o.total), g.conCosto ? M(g.gan) : '', o.may ? 'Sí' : '']; }));
+      o.lineas.map(l => `${fmtIn(l.cant)} × ${l.nombre}`).join(' · '), M(o.subtotal), M(o.desc), M(o.total), M(pagado(o)), saldoOf(o) > 0.004 ? M(saldoOf(o)) : '', g.conCosto ? M(g.gan) : '', o.may ? 'Sí' : '']; }));
   const clientes = [[Hh('Cliente'), Hh('Compras'), Hh('Total comprado'), Hh('Promedio por compra')]]
     .concat(D.clientes.map(c => [c.nombre, c.n, M(c.monto), M(c.monto / c.n)]));
   const productos = [[Hh('Producto'), Hh('Unidades'), Hh('Vendido'), Hh('Ganancia')]]
     .concat(D.productos.map(p => [p.nombre, p.cant, M(p.monto), p.conCosto ? M(p.gan) : '']));
   const dias = [[Hh('Día'), Hh('Vendido')]].concat(D.porDia.map((v, i) => [i + 1, M(v)]));
-  const hojas = [['Resumen', resumen, [38, 26]], ['Ventas', ventas, [12, 7, 24, 50, 13, 12, 13, 13, 10]], ['Clientes', clientes, [28, 10, 16, 18]], ['Productos', productos, [34, 10, 14, 14]], ['Por día', dias, [8, 14]]];
+  const hojas = [['Resumen', resumen, [38, 26]], ['Ventas', ventas, [12, 7, 24, 50, 13, 12, 13, 13, 13, 13, 10]], ['Clientes', clientes, [28, 10, 16, 18]], ['Productos', productos, [34, 10, 14, 14]], ['Por día', dias, [8, 14]]];
   const files = [
     {name:'[Content_Types].xml', data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${hojas.map((h,i) => `<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`},
     {name:'_rels/.rels', data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},

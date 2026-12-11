@@ -75,6 +75,7 @@ const DEF_CFG = {
     '¡Hola {nombre}! No te quiero molestar más 😊 Tu cotización de {total} sigue en pie esta semana. ¿La confirmamos?'
   ],
   dorm:'¡Hola {nombre}! 😊 Hace tiempo que no te vemos por aquí. Tenemos novedades, ¿te paso la lista?',
+  cobro:'¡Hola {nombre}! 😊 Te escribo por el saldo de tu pedido: quedan {saldo} de {total}. ¿Cuándo te queda cómodo pasarlo? ¡Gracias!',
   mult:2, demasia:10, hora:0,
   mayPct:15, mayMargen:10,
   logo:'', proDatos:'', proPago:'',
@@ -360,6 +361,7 @@ function renderHoy(){
   if(locked.length) extra += `<div class="card"><h2>✨ Puedes sumarle</h2>${locked.map(k => `<div class="lock" data-lock="${k}" style="margin-bottom:8px"><div class="e">${MODULOS[k].e}</div><div><b>${MODULOS[k].nombre}</b><div class="muted small">${MODULOS[k].desc.split('.')[0]}.</div></div></div>`).join('')}</div>`;
   $('#hoyLocks').innerHTML = extra;
   const bk = $('#bkWarn'); if(bk) bk.onclick = () => exportData();
+  if(typeof renderCobros === 'function') renderCobros();
 }
 function bindHoy(){
   $('#todoList').addEventListener('click', e => {
@@ -374,7 +376,7 @@ function bindHoy(){
       save(); renderHoy();
       toast(o.toques < 3 ? `Listo. Te lo vuelvo a recordar el ${fmtDate(o.proximo)}.` : 'Listo. Fue el último recordatorio.');
     }
-    if(b.dataset.todo === 'ok'){ setEstado(o, 'vendido'); save(); renderHoy(); toast('¡Venta anotada! 🎉'); }
+    if(b.dataset.todo === 'ok'){ setEstado(o, 'vendido'); save(); askPago(o, renderHoy); }
   });
   $('#dormidosList').addEventListener('click', e => {
     const b = e.target.closest('[data-dorm]'); if(!b) return;
@@ -603,7 +605,7 @@ function openQuote(){
     if(e.target.id === 'qSold'){
       const o = saveQuote(); if(!o) return;
       setEstado(o, 'vendido'); S.carrito = freshCart(); save(true); closeSheet(); qText=''; $('#q').value='';
-      renderCotizar(); renderHoy(); toast(`¡Venta anotada! ${money(o.total)} 🎉`);
+      renderCotizar(); renderHoy(); askPago(o, () => { renderCotizar(); renderHoy(); });
     }
   };
 }
@@ -754,11 +756,12 @@ function setEstado(o, estado){
   o.estado = estado;
   if(estado === 'vendido'){
     o.fechaVenta = new Date().toISOString(); o.proximo = null;
+    o.pagos = [{id:'p' + uid(), monto:num(o.total), fecha:o.fechaVenta}]; o.cobrarEl = null; // se ajusta en askPago
     if(has('stock')) applyStock(o, -1);
     const cl = client(o.clienteId);
     if(cl && cl.tipo === 'nuevo' && clientStats(cl.id).ventas >= 2) cl.tipo = 'frecuente';
   } else {
-    if(was === 'vendido'){ o.fechaVenta = null; if(o.stockAplicado) applyStock(o, +1); }
+    if(was === 'vendido'){ o.fechaVenta = null; delete o.pagos; delete o.cobrarEl; if(o.stockAplicado) applyStock(o, +1); }
     if(estado === 'cancelado') o.proximo = null;
     if((estado === 'pendiente' || estado === 'respondio') && !o.proximo && (o.toques||0) < 3) o.proximo = addDays(new Date().toISOString(), 1);
   }
@@ -777,21 +780,23 @@ function renderHistorial(){
     <div class="stat light"><span>Cotizado</span><b>${money(sum(mes))}</b><span>${mes.length} ${mes.length===1?'cotización':'cotizaciones'}</span></div>
     <div class="stat light"><span>Por cerrar</span><b>${money(sum(abiertas))}</b><span>${abiertas.length} ${abiertas.length===1?'abierta':'abiertas'}</span></div>
     <div class="stat light"><span>Cotizaciones vendidas</span><b>${mes.length ? `${mes.filter(o => o.estado === 'vendido').length} de ${mes.length}` : '—'}</b><span>${mes.length ? `${tasa} % de lo cotizado este mes` : 'todavía no cotizaste este mes'}</span></div>`;
-  $('#histFilter').innerHTML = [['todas','Todas'], ...Object.entries(ESTADOS)].map(([k,v]) => `<button class="chip${histFilter===k?' on':''}" data-f="${k}">${v}${k!=='todas'?` (${S.cots.filter(o=>o.estado===k).length})`:''}</button>`).join('');
+  const nDebe = S.cots.filter(debe).length;
+  if(histFilter === 'debe' && !nDebe) histFilter = 'todas';
+  $('#histFilter').innerHTML = [['todas','Todas'], ...Object.entries(ESTADOS), ...(nDebe ? [['debe','💰 Me deben']] : [])].map(([k,v]) => `<button class="chip${histFilter===k?' on':''}" data-f="${k}">${v}${k!=='todas'?` (${k==='debe' ? nDebe : S.cots.filter(o=>o.estado===k).length})`:''}</button>`).join('');
   const qn = norm(hText);
-  const list = S.cots.filter(o => (histFilter==='todas' || o.estado===histFilter) && (!qn || norm(o.cliente).includes(qn) || String(o.num) === hText.trim()));
+  const list = S.cots.filter(o => (histFilter==='todas' || (histFilter==='debe' ? debe(o) : o.estado===histFilter)) && (!qn || norm(o.cliente).includes(qn) || String(o.num) === hText.trim()));
   if(!list.length){ $('#histList').innerHTML = `<div class="empty"><div class="e">🗒️</div>${S.cots.length ? 'No hay cotizaciones aquí.' : 'Todavía no hiciste cotizaciones.<br>Ve a Cotizar y arma la primera.'}</div>`; return; }
   $('#histList').innerHTML = list.slice(0, histMax).map(o => `
     <div class="order" data-id="${esc(o.id)}">
       <div class="hd">
         <div><div style="font-weight:700">${esc(o.cliente || 'Sin nombre')} <span class="badge b-${o.estado}">${ESTADOS[o.estado]}</span></div>
           <div class="muted small">N.º ${o.num} · ${fmtDate(o.fecha)}${o.entrega?` · entrega ${fmtDate(o.entrega)}`:''}${o.may?' · mayorista':''}</div></div>
-        <div class="amt">${money(o.total)}</div>
+        <div class="amt">${money(o.total)}${debe(o)?`<div><span class="badge b-debe">Debe ${money(saldoOf(o))}</span></div>`:''}</div>
       </div>
       <div class="small" style="margin:6px 0;color:var(--slate2)">${o.lineas.slice(0,3).map(l => `${fmtIn(l.cant)} × ${esc(l.nombre)}`).join(' · ')}${o.lineas.length>3?` y ${o.lineas.length-3} más`:''}</div>
       <div class="chips wrap" style="margin:8px 0">${Object.entries(ESTADOS).map(([k,v]) => `<button class="chip${o.estado===k?' on':''}" data-st="${k}" style="min-height:34px;padding:4px 10px;font-size:13px">${v}</button>`).join('')}</div>
       <div class="row" style="align-items:center">
-        <button class="btn wa sm" data-h="wa">💬 Reenviar</button>
+        ${o.estado==='vendido'?`<button class="btn ${debe(o)?'':'ghost '}sm" data-h="pay">💵 ${debe(o)?'Cobrar':'Pagos'}</button>`:`<button class="btn wa sm" data-h="wa">💬 Reenviar</button>`}
         <button class="btn ghost sm" data-h="rep">🔁 Repetir</button>
         ${has('pro')?`<button class="iconbtn" data-h="img" aria-label="Imagen" style="height:42px;flex:none">📄</button>`:''}
         <button class="iconbtn" data-h="del" aria-label="Borrar" style="height:42px;flex:none">🗑️</button>
@@ -812,10 +817,11 @@ function bindHistorial(){
     const card = e.target.closest('.order'); if(!card) return;
     const o = S.cots.find(x => x.id === card.dataset.id); if(!o) return;
     const st = e.target.closest('[data-st]');
-    if(st){ setEstado(o, st.dataset.st); save(); renderHistorial(); if(st.dataset.st === 'vendido') toast('¡Venta anotada! 🎉'); return; }
+    if(st){ const was = o.estado; setEstado(o, st.dataset.st); save(); renderHistorial(); if(st.dataset.st === 'vendido' && was !== 'vendido') askPago(o, renderHistorial); return; }
     const b = e.target.closest('[data-h]'); if(!b) return;
     if(b.dataset.h === 'wa') openWa(o.tel, o.mensaje || cotMessage(o));
     if(b.dataset.h === 'rep') repeatCot(o);
+    if(b.dataset.h === 'pay') openPagos(o, renderHistorial);
     if(b.dataset.h === 'img') shareImage(o);
     if(b.dataset.h === 'del' && confirm(`¿Borrar la cotización n.º ${o.num}?`)){
       if(o.estado === 'vendido' && o.stockAplicado) applyStock(o, +1);
@@ -852,12 +858,13 @@ function openClient(id){
   const cs = isNew ? [] : S.cots.filter(o => o.clienteId === c.id).slice(0, 8);
   sheet(`<div class="grab"></div><h2>${isNew?'Nuevo cliente':esc(c.nombre)}</h2>
     ${st?`<p class="muted" style="margin:0">${st.ventas?`Te compró ${money(st.comprado)} en ${st.ventas} ${st.ventas===1?'vez':'veces'}.`:'Todavía no te compró.'} ${st.cots} ${st.cots===1?'cotización':'cotizaciones'}.</p>`:''}
+    ${!isNew && deudaCliente(c.id) > 0 ? `<div class="note" style="margin-top:8px;background:#FEF3C7;color:#92400E">💰 <span>Te debe <b>${money(deudaCliente(c.id))}</b>. Toca la venta abajo para anotar un pago.</span></div>` : ''}
     <label class="f">Nombre</label><input class="in" id="clN" value="${esc(c.nombre)}" autocomplete="off">
     <label class="f">WhatsApp</label><input class="in" id="clT" value="${esc(c.tel)}" inputmode="tel" placeholder="Número con código de área" autocomplete="off">
     <label class="f">Tipo</label>
     <div class="chips wrap" id="clTipo">${Object.entries(TIPOS).filter(([k]) => k!=='mayorista' || has('mayorista')).map(([k,v]) => `<button class="chip${c.tipo===k?' on':''}" data-t="${k}">${v}</button>`).join('')}</div>
     <label class="f">Nota</label><input class="in" id="clNo" value="${esc(c.nota||'')}" placeholder="Ej.: Prefiere que le escriban en la tarde" autocomplete="off">
-    ${cs.length?`<h3>Sus cotizaciones</h3>${cs.map(o => `<div class="todo"><div class="grow"><div class="t1">${money(o.total)} <span class="badge b-${o.estado}">${ESTADOS[o.estado]}</span></div><div class="t2">N.º ${o.num} · ${fmtDate(o.fecha)} · ${o.lineas.length} ${o.lineas.length===1?'producto':'productos'}</div></div><button class="btn ghost sm" data-rep="${esc(o.id)}">🔁</button></div>`).join('')}`:''}
+    ${cs.length?`<h3>Sus cotizaciones</h3>${cs.map(o => `<div class="todo"${o.estado==='vendido'?` data-pay="${esc(o.id)}" style="cursor:pointer"`:''}><div class="grow"><div class="t1">${money(o.total)} <span class="badge b-${o.estado}">${ESTADOS[o.estado]}</span>${debe(o)?` <span class="badge b-debe">Debe ${money(saldoOf(o))}</span>`:''}</div><div class="t2">N.º ${o.num} · ${fmtDate(o.fecha)} · ${o.lineas.length} ${o.lineas.length===1?'producto':'productos'}</div></div><button class="btn ghost sm" data-rep="${esc(o.id)}">🔁</button></div>`).join('')}`:''}
     ${isNew?'':`<div class="btns two"><button class="btn wa" id="clWa">💬 WhatsApp</button><button class="btn" id="clCot">🧾 Cotizar</button></div>`}
     <div class="btns two"><button class="btn ghost" id="clC">Cancelar</button><button class="btn dark" id="clOk">Guardar</button></div>
     ${isNew?'':`<div class="btns"><button class="btn danger" id="clDel">Borrar cliente</button></div>`}`);
@@ -868,6 +875,7 @@ function openClient(id){
   $('#sheet').onclick = e => {
     const t = e.target.closest('[data-t]'); if(t){ c.tipo = t.dataset.t; $$('#clTipo .chip').forEach(x => x.classList.toggle('on', x === t)); return; }
     const rp = e.target.closest('[data-rep]'); if(rp){ closeSheet(); repeatCot(S.cots.find(o => o.id === rp.dataset.rep)); return; }
+    const py = e.target.closest('[data-pay]'); if(py){ const o = S.cots.find(x => x.id === py.dataset.pay); if(o) openPagos(o, () => openClient(c.id)); return; }
     const id2 = e.target.id;
     if(id2 === 'clC') closeSheet();
     if(id2 === 'clOk' && commit()){ closeSheet(); renderClientes(); toast('Cliente guardado ✔'); }
@@ -1185,7 +1193,7 @@ function renderAjustes(){
   $('#a-lada').value = c.lada||'';
   $('#a-saludo').value = c.saludo; $('#a-cierre').value = c.cierre;
   $('#a-validez').value = fmtIn(num(c.validez,0)); $('#a-anticipo').value = fmtIn(num(c.anticipo,50)); $('#a-antOn').checked = !!c.antOn;
-  $('#a-seg1').value = c.segs[0]; $('#a-seg2').value = c.segs[1]; $('#a-seg3').value = c.segs[2]; $('#a-dorm').value = c.dorm;
+  $('#a-seg1').value = c.segs[0]; $('#a-seg2').value = c.segs[1]; $('#a-seg3').value = c.segs[2]; $('#a-dorm').value = c.dorm; $('#a-cobro').value = c.cobro;
   $('#a-mult').value = fmtIn(num(c.mult,2)); $('#a-demasia').value = fmtIn(num(c.demasia,10)); $('#a-hora').value = fmtIn(num(c.hora,0)) || '';
   // Pro
   $('#proCard').innerHTML = has('pro') ? `<h2>📄 Cotización Pro</h2>
@@ -1212,7 +1220,7 @@ function renderAjustes(){
 function bindAjustes(){
   $('#a-rubro').addEventListener('click', () => openRubros());
   const sc = $('#s-ajustes');
-  const map = {'a-negocio':'negocio','a-lada':'lada','a-simbolo':'moneda','a-saludo':'saludo','a-cierre':'cierre','a-dorm':'dorm','a-proDatos':'proDatos','a-proPago':'proPago'};
+  const map = {'a-negocio':'negocio','a-lada':'lada','a-simbolo':'moneda','a-saludo':'saludo','a-cierre':'cierre','a-dorm':'dorm','a-cobro':'cobro','a-proDatos':'proDatos','a-proPago':'proPago'};
   const nums = {'a-validez':'validez','a-anticipo':'anticipo','a-mult':'mult','a-demasia':'demasia','a-hora':'hora','a-mayPct':'mayPct','a-mayMargen':'mayMargen'};
   sc.addEventListener('input', e => {
     const id = e.target.id;
@@ -1364,7 +1372,7 @@ $$('nav.tabs button').forEach(b => b.addEventListener('click', () => go(b.datase
 $('#openAjustes').addEventListener('click', () => go(current === 'ajustes' ? 'hoy' : 'ajustes'));
 function renderAll(){
   $('#brand').textContent = S.cfg.negocio || 'CotizaYa';
-  if(current === 'hoy') renderHoy(); else { const d = todos().length, dot = $('#todoDot'); dot.style.display = d ? '' : 'none'; dot.textContent = d; }
+  if(current === 'hoy') renderHoy(); else { const d = todos().length, dot = $('#todoDot'); dot.style.display = d ? '' : 'none'; dot.textContent = d; if(typeof renderCobros === 'function') renderCobros(); }
   if(current === 'cotizar') renderCotizar();
   if(current === 'historial') renderHistorial();
   if(current === 'clientes') renderClientes();

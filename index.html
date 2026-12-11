@@ -170,6 +170,7 @@ select.in{appearance:none;-webkit-appearance:none;background-image:url("data:ima
 .b-frecuente{background:var(--okSoft);color:var(--ok)}
 .b-mayoreo{background:#EDE9FE;color:#6D28D9}
 .b-dormido{background:#F1F5F9;color:#64748B}
+.b-debe{background:#FEF3C7;color:#B45309}
 .b-low{background:var(--redSoft);color:var(--red)}
 .empty{text-align:center;padding:24px 8px;color:var(--slate3)}
 .empty .e{font-size:40px}
@@ -237,6 +238,10 @@ video.scan{width:100%;border-radius:16px;background:#000;aspect-ratio:4/3;object
       <div class="card">
         <h2>💬 Para escribir hoy</h2>
         <div id="todoList"></div>
+      </div>
+      <div class="card" id="cobrosCard" style="display:none">
+        <h2>💰 Por cobrar</h2>
+        <div id="cobrosList"></div>
       </div>
       <div class="card" id="stockAlertCard" style="display:none">
         <h2>📦 Te está faltando</h2>
@@ -379,6 +384,7 @@ video.scan{width:100%;border-radius:16px;background:#000;aspect-ratio:4/3;object
           <label class="f" for="a-seg2">2.º (a los 3 días)</label><textarea class="in" id="a-seg2"></textarea>
           <label class="f" for="a-seg3">3.º (a la semana)</label><textarea class="in" id="a-seg3"></textarea>
           <label class="f" for="a-dorm">Para clientes que hace mucho no compran</label><textarea class="in" id="a-dorm"></textarea>
+          <label class="f" for="a-cobro">Para cobrar un saldo ({saldo} es lo que falta)</label><textarea class="in" id="a-cobro"></textarea>
           <div style="height:12px"></div>
         </details>
         <details class="box"><summary>Productos personalizados</summary>
@@ -425,7 +431,7 @@ video.scan{width:100%;border-radius:16px;background:#000;aspect-ratio:4/3;object
         <h2>📲 Tenla en tu celular</h2>
         <div id="installBody"></div>
       </div>
-      <p class="foot">CotizaYa · versión 1.5</p>
+      <p class="foot">CotizaYa · versión 1.6</p>
     </section>
   </main>
 </div>
@@ -454,8 +460,9 @@ video.scan{width:100%;border-radius:16px;background:#000;aspect-ratio:4/3;object
 </div></div>
 <div class="toast" id="toast"></div>
 
-<script src="data.js?v=7"></script>
-<script src="app.js?v=7"></script>
-<script src="report.js?v=7"></script>
+<script src="data.js?v=8"></script>
+<script src="app.js?v=8"></script>
+<script src="report.js?v=8"></script>
+<script src="cobros.js?v=8"></script>
 </body>
 </html>
