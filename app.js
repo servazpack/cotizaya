@@ -89,7 +89,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6
 
 /* ================= ESTADO + GUARDADO ================= */
 let S;
-function freshCart(){ return {lineas:[], clienteId:'', nuevoNombre:'', nuevoTel:'', nuevoMay:false, descPct:0, antOn:null, entrega:'', nota:''}; }
+function freshCart(){ return {lineas:[], clienteId:'', nuevoNombre:'', nuevoTel:'', nuevoMay:false, descPct:0, antOn:null, entrega:'', nota:'', editId:''}; } // editId: cotización que se está cambiando
 function load(){
   let d = null;
   try { d = JSON.parse(localStorage.getItem(KEY)); } catch(e){}
@@ -109,6 +109,7 @@ function load(){
 let saveT;
 function save(now){
   clearTimeout(saveT);
+  if(S.carrito.editId && !S.carrito.lineas.length) S.carrito.editId = ''; // carrito vacío: lo próximo es una cotización nueva
   const go = () => {
     try { localStorage.setItem(KEY, JSON.stringify(S)); }
     catch(e){ toast('⚠️ Se llenó la memoria. Usa fotos más chicas o quita algunas.'); }
@@ -204,6 +205,7 @@ function cartIsMay(){
   return !!c.nuevoMay;
 }
 function linePrice(l){
+  if(l.fijo != null) return num(l.fijo, 0); // precio que ya se le pasó al cliente
   if(l.pid){ const p = product(l.pid); if(!p) return num(l.precio,0); return cartIsMay() ? mayPrice(p) : num(p.precio, 0); }
   return num(l.precio, 0);
 }
@@ -371,7 +373,7 @@ function bindHoy(){
       const t = fillTpl(S.cfg.segs[o.toques||0], {nombre:firstName(o.cliente), total:money(o.total)});
       openWa(o.tel, t);
       o.toques = (o.toques||0) + 1;
-      o.proximo = o.toques < 3 ? addDays(o.fecha, SEG_DIAS[o.toques]) : null;
+      o.proximo = o.toques < 3 ? addDays(o.editada || o.fecha, SEG_DIAS[o.toques]) : null;
       if(o.proximo && dkey(o.proximo) <= dkey()) o.proximo = addDays(new Date().toISOString(), 1);
       save(); renderHoy();
       toast(o.toques < 3 ? `Listo. Te lo vuelvo a recordar el ${fmtDate(o.proximo)}.` : 'Listo. Fue el último recordatorio.');
@@ -431,7 +433,7 @@ function renderCartBar(){
   $('#app').classList.toggle('withcart', show);
   if(!show) return;
   $('#cartTotal').textContent = money(q.total);
-  $('#cartCount').textContent = `${fmtIn(q.unidades)} ${q.unidades===1?'unidad':'unidades'} · ${q.lineas.length} ${q.lineas.length===1?'producto':'productos'}${q.may?' · mayorista':''}`;
+  $('#cartCount').textContent = `${fmtIn(q.unidades)} ${q.unidades===1?'unidad':'unidades'} · ${q.lineas.length} ${q.lineas.length===1?'producto':'productos'}${q.may?' · mayorista':''}${editando()?` · cambiando la n.º ${editando().num}`:''}`;
 }
 function addToCart(pid, n=1){
   const l = S.carrito.lineas.find(x => x.pid === pid);
@@ -525,15 +527,27 @@ function clientOptions(sel){
   const list = S.clientes.slice().sort((a,b) => { const x = clientStats(a.id).lastAny||a.alta, y = clientStats(b.id).lastAny||b.alta; return x < y ? 1 : -1; });
   return `<option value="">＋ Cliente nuevo</option>` + list.map(c => `<option value="${esc(c.id)}"${c.id===sel?' selected':''}>${esc(c.nombre)}${c.tipo==='mayorista'&&has('mayorista')?' · mayorista':''}</option>`).join('');
 }
+// la cotización guardada que se está cambiando (si ya se vendió o se borró, se guarda como nueva)
+function editando(){ const id = S.carrito.editId; return id ? S.cots.find(x => x.id === id && x.estado !== 'vendido') || null : null; }
+function preciosViejos(){ return S.carrito.lineas.filter(l => l.fijo != null && l.pid && product(l.pid) && r2(cartIsMay() ? mayPrice(product(l.pid)) : num(product(l.pid).precio, 0)) !== r2(num(l.fijo))); }
+function faltaStock(){
+  if(!has('stock')) return '';
+  const f = S.carrito.lineas.map(l => ({l, p:l.pid && product(l.pid)})).filter(x => x.p && x.p.stockOn && x.l.cant > num(x.p.stock));
+  return f.length ? `<div class="note" style="margin-top:10px;background:#FEF3C7;color:#92400E">📦 <span>${f.map(x => `<b>${esc(x.p.nombre)}</b>: ${num(x.p.stock) > 0 ? `te quedan ${fmtIn(num(x.p.stock))}` : 'no te queda'} y pones ${fmtIn(x.l.cant)}`).join('<br>')}</span></div>` : '';
+}
 function openQuote(){
   const draw = () => {
     const c = S.carrito, q = cartCalc();
     if(!q.lineas.length){ closeSheet(); renderCotizar(); return; }
-    sheet(`<div class="grab"></div><h2>🧾 Tu cotización</h2>
+    const ed = editando(), viejos = preciosViejos();
+    sheet(`<div class="grab"></div><h2>${ed ? `✏️ Cambiar la cotización n.º ${ed.num}` : '🧾 Tu cotización'}</h2>
+      ${ed ? `<p class="muted small" style="margin:0 0 8px">Cambia cantidades, descuento o entrega. Para sumar productos, cierra esta hoja y tócalos en Cotizar. Se guarda con el mismo número.</p>` : ''}
       <div id="qLines">${q.lineas.map((l,i) => `<div class="qline" data-i="${c.lineas.indexOf(c.lineas.filter(x=>x.cant>0)[i])}">
         <div class="grow"><div class="t1">${esc(l.nombre)}</div><div class="t2">${money(l.precio)} c/u · <b>${money(l.precio*l.cant)}</b></div></div>
         <div class="stepper"><button data-q="minus">−</button><input data-q="cant" inputmode="decimal" value="${fmtIn(l.cant)}"><button data-q="plus">+</button></div>
       </div>`).join('')}</div>
+      <div id="qStock">${faltaStock()}</div>
+      ${viejos.length ? `<div class="note" style="margin-top:10px">💲 <span>Siguen los precios que ya le pasaste, pero ${viejos.length === 1 ? 'un producto cambió' : `${viejos.length} productos cambiaron`} de precio. <button class="btn ghost sm" id="qHoy" style="margin-top:8px">Usar precios de hoy</button></span></div>` : ''}
       <label class="f" for="qCli">Cliente</label>
       <select class="in" id="qCli">${clientOptions(c.clienteId)}</select>
       <div id="qNew" style="${c.clienteId?'display:none':''}">
@@ -558,8 +572,9 @@ function openQuote(){
       <div class="btns">
         <button class="btn wa" id="qSend">Enviar por WhatsApp</button>
         ${has('pro')?`<button class="btn dark" id="qImg">📄 Enviar como imagen con mi logo</button>`:''}
-        <div class="btns two" style="margin-top:0"><button class="btn ghost" id="qCopy">📋 Copiar</button><button class="btn ghost" id="qSave">💾 Solo guardar</button></div>
+        <div class="btns two" style="margin-top:0"><button class="btn ghost" id="qCopy">📋 Copiar</button><button class="btn ghost" id="qSave">💾 ${ed ? 'Guardar' : 'Solo guardar'}</button></div>
         <button class="btn ghost" id="qSold">✅ Ya me compró (venta en el local)</button>
+        ${ed ? `<button class="btn ghost" id="qDejar">Dejarla como estaba</button>` : ''}
       </div>`);
     $('#qMsg').textContent = buildMessage(q, {cliente:cartClientName(), entrega:c.entrega, nota:c.nota});
   };
@@ -568,6 +583,7 @@ function openQuote(){
     const q = cartCalc();
     $$('#qLines .qline').forEach(row => { const l = S.carrito.lineas[+row.dataset.i]; if(!l) return; const pr = linePrice(l); row.querySelector('.t2').innerHTML = `${money(pr)} c/u · <b>${money(pr * l.cant)}</b>`; });
     $('#qTot').innerHTML = `<div class="lbl">Total</div><div class="big">${money(q.total)}${q.desc?`<span class="strike">${money(q.subtotal)}</span>`:''}</div><div class="sub">${fmtIn(q.unidades)} ${q.unidades===1?'unidad':'unidades'}${q.anticipo?` · anticipo ${money(q.anticipo)}`:''}</div>`;
+    $('#qStock').innerHTML = faltaStock();
     refreshMsg(); renderCartBar();
   };
   let busy = false;
@@ -583,8 +599,9 @@ function openQuote(){
   el.onchange = e => {
     const t = e.target, c = S.carrito;
     if(t.dataset.q === 'cant'){ if(c.lineas.some(x => !(x.cant > 0))){ c.lineas = c.lineas.filter(x => x.cant > 0); save(); draw(); renderCotizar(); } else { save(); renderCotizar(); } }
-    if(t.id === 'qCli'){ c.clienteId = t.value; save(); draw(); renderCotizar(); }
-    if(t.id === 'qMay'){ c.nuevoMay = t.checked; save(); draw(); renderCotizar(); }
+    const may = cartIsMay(), sinFijo = () => { if(cartIsMay() !== may) c.lineas.forEach(l => { if(l.pid) delete l.fijo; }); }; // cambió a mayorista o al revés: precios nuevos
+    if(t.id === 'qCli'){ c.clienteId = t.value; sinFijo(); save(); draw(); renderCotizar(); }
+    if(t.id === 'qMay'){ c.nuevoMay = t.checked; sinFijo(); save(); draw(); renderCotizar(); }
     if(t.id === 'qAnt'){ c.antOn = t.checked; save(); draw(); }
     if(t.id === 'qEnt'){ c.entrega = t.value; save(); refreshMsg(); }
   };
@@ -593,6 +610,8 @@ function openQuote(){
     const qb = e.target.closest('[data-q="plus"],[data-q="minus"]');
     if(qb){ const i = +qb.closest('.qline').dataset.i; c.lineas[i].cant = Math.max(0, c.lineas[i].cant + (qb.dataset.q==='plus'?1:-1)); c.lineas = c.lineas.filter(x => x.cant > 0); save(); draw(); renderCotizar(); return; }
     const d = e.target.closest('[data-d]'); if(d){ c.descPct = +d.dataset.d; save(); draw(); return; }
+    if(e.target.id === 'qHoy'){ preciosViejos().forEach(l => { delete l.fijo; }); save(); draw(); renderCotizar(); return; }
+    if(e.target.id === 'qDejar'){ S.carrito = freshCart(); save(true); closeSheet(); renderCotizar(); toast('Quedó como estaba'); return; }
     if(e.target.id === 'qSend'){ const o = saveQuote(); if(o){ openWa(o.tel, o.mensaje); finishQuote(o); } }
     if(e.target.id === 'qCopy'){ copy($('#qMsg').textContent, 'Mensaje copiado'); }
     if(e.target.id === 'qSave'){ const o = saveQuote(); if(o) finishQuote(o); }
@@ -613,23 +632,25 @@ function saveQuote(dry){
   const c = S.carrito, q = cartCalc();
   if(!q.lineas.length){ toast('Agrega al menos un producto'); return null; }
   let cl = c.clienteId ? client(c.clienteId) : findOrCreateClient(c.nuevoNombre, c.nuevoTel, c.nuevoMay);
-  const now = new Date().toISOString();
+  const now = new Date().toISOString(), ed = editando();
   const o = {
-    id:'q'+uid(), num: dry ? S.cfg.nextNum : S.cfg.nextNum++, fecha:now,
+    id: ed ? ed.id : 'q'+uid(), num: ed ? ed.num : dry ? S.cfg.nextNum : S.cfg.nextNum++, fecha: ed ? ed.fecha : now,
     clienteId: cl ? cl.id : '', cliente: cl ? cl.nombre : '', tel: cl ? cl.tel : '',
     lineas: q.lineas.map(l => ({pid:l.pid||null, nombre:l.nombre, precio:l.precio, cant:l.cant, costo: l.pid && product(l.pid) ? num(product(l.pid).costo, 0) : num(l.costo, 0)})),
     subtotal:q.subtotal, descPct:q.descPct, desc:q.desc, total:q.total, anticipo:q.anticipo, pct:q.pct,
     entrega:c.entrega, nota:c.nota, may:q.may, estado:'pendiente', fechaVenta:null, toques:0, proximo:addDays(now, SEG_DIAS[0]), stockAplicado:false
   };
   o.mensaje = buildMessage(q, {cliente:o.cliente, entrega:o.entrega, nota:o.nota});
-  if(!dry) S.cots.unshift(o);
+  if(ed){ o.editada = now; if(ed.estado === 'respondio') o.estado = 'respondio'; }
+  if(!dry) ponerCot(o);
   return o;
 }
-function commitQuote(o){ S.cfg.nextNum = Math.max(S.cfg.nextNum, o.num + 1); if(!S.cots.includes(o)) S.cots.unshift(o); }
+function commitQuote(o){ S.cfg.nextNum = Math.max(S.cfg.nextNum, o.num + 1); ponerCot(o); }
+function ponerCot(o){ const i = S.cots.findIndex(x => x.id === o.id); if(i >= 0) S.cots[i] = o; else S.cots.unshift(o); }
 function finishQuote(o){
   S.carrito = freshCart(); save(true); closeSheet(); qText=''; $('#q').value='';
   renderCotizar(); renderHoy();
-  toast(`Cotización n.º ${o.num} guardada ✔ Si no contesta, mañana te aviso.`);
+  toast(`Cotización n.º ${o.num} ${o.editada ? 'actualizada' : 'guardada'} ✔ Si no contesta, mañana te aviso.`);
 }
 
 /* ================= IMAGEN PRO CON LOGO ================= */
@@ -677,7 +698,7 @@ async function quoteCanvas(o){
   // título
   let y = band + 80;
   ctx.fillStyle = '#EA580C'; ctx.font = F(800, 30, 'Poppins'); ctx.fillText(`COTIZACIÓN N.º ${o.num}`, P, y);
-  ctx.fillStyle = '#64748B'; ctx.font = F(500, 28); ctx.textAlign = 'right'; ctx.fillText(fmtDateLong(o.fecha), W - P, y); ctx.textAlign = 'left';
+  ctx.fillStyle = '#64748B'; ctx.font = F(500, 28); ctx.textAlign = 'right'; ctx.fillText(fmtDateLong(o.editada || o.fecha), W - P, y); ctx.textAlign = 'left';
   y += 54; ctx.fillStyle = '#1E293B'; ctx.font = F(700, 38, 'Poppins'); wrapText(ctx, o.cliente ? `Para: ${o.cliente}` : 'Cotización', W - P*2).slice(0, 2).forEach((t, i) => { if(i) y += 46; ctx.fillText(t, P, y); });
   // tabla
   y += 50; ctx.fillStyle = '#fff'; const tTop = y; const tH = rows.reduce((a,r) => a + rowH(r), 0) + 64;
@@ -711,7 +732,7 @@ async function quoteCanvas(o){
   }
   ctx.fillStyle = '#64748B'; ctx.font = F(500, 26);
   const v = Math.round(num(S.cfg.validez, 0));
-  if(v > 0){ ctx.fillText(`Precios válidos hasta el ${fmtDateLong(addDays(o.fecha, v))}.`, P, y); y += 44; }
+  if(v > 0){ ctx.fillText(`Precios válidos hasta el ${fmtDateLong(addDays(o.editada || o.fecha, v))}.`, P, y); y += 44; }
   if(o.entrega){ ctx.fillText(`Entrega: ${fmtDateLong(o.entrega)}`, P, y); y += 44; }
   notaLines.forEach(t => { ctx.fillText(t, P, y); y += 40; }); if(notaLines.length) y += 4;
   if(pagoLines.length){
@@ -790,22 +811,24 @@ function renderHistorial(){
     <div class="order" data-id="${esc(o.id)}">
       <div class="hd">
         <div><div style="font-weight:700">${esc(o.cliente || 'Sin nombre')} <span class="badge b-${o.estado}">${ESTADOS[o.estado]}</span></div>
-          <div class="muted small">N.º ${o.num} · ${fmtDate(o.fecha)}${o.entrega?` · entrega ${fmtDate(o.entrega)}`:''}${o.may?' · mayorista':''}</div></div>
+          <div class="muted small">N.º ${o.num} · ${fmtDate(o.fecha)}${o.editada?' · cambiada':''}${o.entrega?` · entrega ${fmtDate(o.entrega)}`:''}${o.may?' · mayorista':''}</div></div>
         <div class="amt">${money(o.total)}${debe(o)?`<div><span class="badge b-debe">Debe ${money(saldoOf(o))}</span></div>`:''}</div>
       </div>
       <div class="small" style="margin:6px 0;color:var(--slate2)">${o.lineas.slice(0,3).map(l => `${fmtIn(l.cant)} × ${esc(l.nombre)}`).join(' · ')}${o.lineas.length>3?` y ${o.lineas.length-3} más`:''}</div>
       <div class="chips wrap" style="margin:8px 0">${Object.entries(ESTADOS).map(([k,v]) => `<button class="chip${o.estado===k?' on':''}" data-st="${k}" style="min-height:34px;padding:4px 10px;font-size:13px">${v}</button>`).join('')}</div>
       <div class="row" style="align-items:center">
         ${o.estado==='vendido'?`<button class="btn ${debe(o)?'':'ghost '}sm" data-h="pay">💵 ${debe(o)?'Cobrar':'Pagos'}</button>`:`<button class="btn wa sm" data-h="wa">💬 Reenviar</button>`}
-        <button class="btn ghost sm" data-h="rep">🔁 Repetir</button>
+        ${o.estado==='pendiente'||o.estado==='respondio'?`<button class="btn ghost sm" data-h="edit">✏️ Cambiar</button>`:`<button class="btn ghost sm" data-h="rep">🔁 Repetir</button>`}
         ${has('pro')?`<button class="iconbtn" data-h="img" aria-label="Imagen" style="height:42px;flex:none">📄</button>`:''}
         <button class="iconbtn" data-h="del" aria-label="Borrar" style="height:42px;flex:none">🗑️</button>
       </div>
     </div>`).join('') + (list.length > histMax ? `<button class="btn ghost" id="histMore">Ver más (quedan ${list.length - histMax})</button>` : '');
 }
-function repeatCot(o){
+function repeatCot(o, editar){
+  if(S.carrito.lineas.length && !(editar && S.carrito.editId === o.id) && !confirm('Tienes una cotización a medias en Cotizar. ¿La dejo y abro esta?')) return;
   S.carrito = freshCart();
-  o.lineas.forEach(l => { if(l.pid && product(l.pid)) S.carrito.lineas.push({pid:l.pid, cant:l.cant}); else S.carrito.lineas.push({pid:null, nombre:l.nombre, precio:l.precio, cant:l.cant}); });
+  o.lineas.forEach(l => { if(l.pid && product(l.pid)) S.carrito.lineas.push(editar ? {pid:l.pid, cant:l.cant, fijo:l.precio} : {pid:l.pid, cant:l.cant}); else S.carrito.lineas.push({pid:null, nombre:l.nombre, precio:l.precio, cant:l.cant, costo:l.costo}); });
+  if(editar) Object.assign(S.carrito, {editId:o.id, descPct:num(o.descPct), antOn:o.anticipo > 0, entrega:o.entrega || '', nota:o.nota || '', nuevoMay:!!o.may});
   if(o.clienteId && client(o.clienteId)) S.carrito.clienteId = o.clienteId; else { S.carrito.nuevoNombre = o.cliente; S.carrito.nuevoTel = o.tel; }
   save(); go('cotizar'); setTimeout(openQuote, 150);
 }
@@ -821,6 +844,7 @@ function bindHistorial(){
     const b = e.target.closest('[data-h]'); if(!b) return;
     if(b.dataset.h === 'wa') openWa(o.tel, o.mensaje || cotMessage(o));
     if(b.dataset.h === 'rep') repeatCot(o);
+    if(b.dataset.h === 'edit') repeatCot(o, true);
     if(b.dataset.h === 'pay') openPagos(o, renderHistorial);
     if(b.dataset.h === 'img') shareImage(o);
     if(b.dataset.h === 'del' && confirm(`¿Borrar la cotización n.º ${o.num}?`)){
@@ -880,7 +904,7 @@ function openClient(id){
     if(id2 === 'clC') closeSheet();
     if(id2 === 'clOk' && commit()){ closeSheet(); renderClientes(); toast('Cliente guardado ✔'); }
     if(id2 === 'clWa'){ read(); openWa(c.tel, fillTpl(S.cfg.saludo, {nombre:firstName(c.nombre)})); }
-    if(id2 === 'clCot' && commit()){ if(S.carrito.lineas.length && S.carrito.clienteId !== c.id && confirm('Tienes una cotización a medias. ¿La empiezo de cero para este cliente?')) S.carrito = freshCart(); S.carrito.clienteId = c.id; save(); closeSheet(); go('cotizar'); toast(`Cotización para ${c.nombre}`); }
+    if(id2 === 'clCot' && commit()){ if(S.carrito.lineas.length && S.carrito.clienteId !== c.id && confirm('Tienes una cotización a medias. ¿La empiezo de cero para este cliente?')) S.carrito = freshCart(); if(S.carrito.clienteId !== c.id) S.carrito.editId = ''; S.carrito.clienteId = c.id; save(); closeSheet(); go('cotizar'); toast(`Cotización para ${c.nombre}`); }
     if(id2 === 'clDel' && confirm('¿Borrar este cliente? Sus cotizaciones quedan en el historial.')){ S.clientes = S.clientes.filter(x => x.id !== c.id); if(S.carrito.clienteId === c.id) S.carrito.clienteId = ''; save(); closeSheet(); renderClientes(); }
   };
 }
@@ -962,11 +986,11 @@ function openProduct(id, preset){
     const t = e.target;
     if(t.dataset.p === 'stockOn'){ p.stockOn = t.checked; draw(); }
     if(t.dataset.p === 'prov'){ p.prov = t.value; }
-    if(t.id === 'pFoto' && t.files[0]){ try { p.foto = await resizeImage(t.files[0]); draw(); } catch(err){ toast('No pude leer esa foto'); } }
+    if(t.id === 'pFoto' && t.files[0]){ try { await elegirFoto(p, t.files[0]); draw(); } catch(err){ toast('No pude leer esa foto'); } }
   };
   el.onclick = e => {
     if(e.target.id === 'pFotoBtn'){ $('#pFoto').click(); return; }
-    if(e.target.id === 'pFotoDel'){ p.foto = ''; draw(); return; }
+    if(e.target.id === 'pFotoDel'){ p.foto = ''; p.fotoHD = ''; draw(); return; }
     if(e.target.id === 'pScan'){ const keep = clone(p); openScanner(code => { keep.codigo = code; closeSheet(); openProduct(isNew?null:keep.id, keep); const otro = S.productos.find(x => x.id !== keep.id && String(x.codigo||'') === code); if(otro) toast(`Ojo: ese código ya lo tiene "${otro.nombre}"`); }); return; }
     const b = e.target.closest('[data-x]'); if(!b) return;
     const x = b.dataset.x;
@@ -977,11 +1001,11 @@ function openProduct(id, preset){
       if(p.codigo && S.productos.some(o => o.id !== p.id && String(o.codigo||'') === String(p.codigo))){ toast('Ese código ya lo tiene otro producto'); return; }
       p.cat = String(p.cat||'').trim();
       if(isNew) S.productos.push(p); else S.productos[S.productos.findIndex(z => z.id === p.id)] = p;
-      save(); closeSheet(); renderProductos(); toast('Producto guardado ✔');
+      guardarFoto(p); save(); closeSheet(); renderProductos(); toast('Producto guardado ✔');
     }
     if(x === 'del' && confirm('¿Borrar este producto?')){
       S.productos = S.productos.filter(z => z.id !== p.id); S.carrito.lineas = S.carrito.lineas.filter(l => l.pid !== p.id);
-      save(); closeSheet(); renderProductos();
+      limpiarFotos(); save(); closeSheet(); renderProductos();
     }
   };
 }
@@ -1253,7 +1277,10 @@ function bindAjustes(){
       if(!confirm('Esto reemplaza todo lo que hay en este celular por lo del respaldo. ¿Seguir?')) return;
       const keep = {access:S.cfg.access, unlocks:Object.assign({}, d.cfg.unlocks||{}, S.cfg.unlocks)};
       d.cfg = Object.assign(d.cfg, keep, {access: keep.access || d.cfg.access, setup:true});
-      localStorage.setItem(KEY, JSON.stringify(d)); load(); renderAll(); renderAjustes(); toast('Respaldo cargado ✔');
+      const fotos = d.fotos; delete d.fotos;
+      localStorage.setItem(KEY, JSON.stringify(d)); load();
+      try { await fotosDeRespaldo(fotos); } catch(err){ console.warn('fotos grandes sin cargar', err); }
+      renderAll(); renderAjustes(); toast('Respaldo cargado ✔');
     } catch(err){ toast('Ese archivo no es un respaldo de CotizaYa'); }
     e.target.value = '';
   });
@@ -1269,7 +1296,7 @@ function tryCode(v){
 async function exportData(){
   const prevBackup = S.cfg.lastBackup;
   S.cfg.lastBackup = new Date().toISOString();
-  const blob = new Blob([JSON.stringify(S)], {type:'application/json'});
+  const blob = new Blob([JSON.stringify(Object.assign({}, S, {fotos: await fotosParaRespaldo()}))], {type:'application/json'});
   const name = 'cotizaya-respaldo-' + dkey() + '.json';
   const file = new File([blob], name, {type:'application/json'});
   if(navigator.canShare && /android|iphone|ipad/i.test(navigator.userAgent) && navigator.canShare({files:[file]})){

@@ -51,6 +51,7 @@ function askPago(o, after){
   fechas.push([dkey(addDays(new Date().toISOString(), 1)), 'Mañana'], [dkey(addDays(new Date().toISOString(), 7)), 'En una semana'], ['', 'Sin fecha']);
   sheet(`<div class="grab"></div><h2>💰 ¿Cuánto te pagó?</h2>
     <p class="muted" style="margin:0">Venta de <b>${money(tot)}</b>${o.cliente ? ` a ${esc(o.cliente)}` : ''}. Así sabes cuánto te deben.</p>
+    ${has('stock') && o.stockAplicado ? (n => n.length ? `<div class="note" style="margin-top:10px;background:#FEF3C7;color:#92400E">📦 <span>Vendiste más de lo que tenías anotado: ${n.map(p => `<b>${esc(p.nombre)}</b> (${fmtIn(num(p.stock))})`).join(', ')}. Revísalo en Productos → Stock.</span></div>` : '')([...new Set(o.lineas.map(l => l.pid))].map(product).filter(p => p && p.stockOn && num(p.stock) < 0)) : ''}
     <div class="btns" id="pgOpts">
       <button class="btn" data-pg="todo">✅ Todo · ${money(tot)}</button>
       ${ant > 0 && ant < tot ? `<button class="btn ghost" data-pg="ant">Dejó el anticipo · ${money(ant)}</button>` : ''}

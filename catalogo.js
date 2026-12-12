@@ -30,7 +30,7 @@ function coverImg(ctx, img, x, y, w, h){
 }
 async function fotoBox(ctx, p, x, y, w, h, rad, T){
   ctx.save(); roundRect(ctx, x, y, w, h, rad); ctx.clip();
-  const img = p.foto ? await loadImg(p.foto) : null;
+  const img = p.foto ? (await loadImg(await fotoGrande(p))) || (await loadImg(p.foto)) : null;
   if(img) coverImg(ctx, img, x, y, w, h);
   else { ctx.fillStyle = T.soft; ctx.fillRect(x, y, w, h); ctx.font = `${Math.round(Math.min(w, h) * 0.45)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.emoji || '🏷️', x + w/2, y + h/2 + 4); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; }
   ctx.restore();
@@ -157,6 +157,7 @@ function openCatalogo(){
     <div id="catList" style="max-height:300px;overflow-y:auto;border:1px solid #F3E8D6;border-radius:14px;padding:4px 8px;background:#fff">
       ${conPrecio.filter(p => catFiltro === 'Todos' || (p.cat||'').trim() === catFiltro).map(p => `<label class="switch" style="padding:6px 0;border-bottom:1px solid #FBF3E8"><span style="display:flex;align-items:center;gap:10px;min-width:0">${thumbHtml(p)}<span style="min-width:0"><span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.nombre)}</span><span class="muted small">${money(p.precio)}${p.foto ? '' : ' · sin foto'}</span></span></span><input type="checkbox" data-sel="${esc(p.id)}"${C.sel.includes(p.id) ? ' checked' : ''}></label>`).join('')}
     </div>
+    ${C.modo === 'uno' && C.sel.some(id => { const p = product(id); return p && p.foto && !p.fotoHD; }) ? `<p class="muted small" style="margin:6px 0 0">💡 Algunas fotos son de antes y salen suaves en grande. Vuelve a ponerlas en el producto y salen nítidas.</p>` : ''}
     <div class="row" style="gap:8px;margin-top:6px"><button class="btn ghost sm" id="catAll">Elegir todos</button><button class="btn ghost sm" id="catNone">Ninguno</button></div>
     <label class="f">Cómo se ven</label>
     <div class="chips wrap">${chips(Object.entries(CAT_MODOS).map(([k,v]) => [k, v.n]), C.modo, 'data-modo')}</div>
