@@ -8,12 +8,16 @@ const CODES = {
   acceso:   '837c38b59dd8e1c37eea50691f8c7d5c52c8b3ccb41dd2e69450ba9b454c78c4',
   pro:      '548a9599b32a88134d93cbd8deb0d130d73a833052a7c459da5514b69d8f98d0',
   stock:    '5232c0b606b525ca2e7fe52f58b3e146d5570d06328dda94da32ef5f935bb61a',
-  mayorista:'d26abdafff6a8da5653abbd9af458d81e439e8383443bf2b167abb24323693f6'
+  mayorista:'d26abdafff6a8da5653abbd9af458d81e439e8383443bf2b167abb24323693f6',
+  wa:       'a7ca6cf6c99fdd466bd904087401f7074705267dd30f27853bfdfbe23c55812e',
+  resp:     'a1e2775b5dfee9ee7fa6bed88b2d3c8c34253a5d103b07f67eb622ad83a54bb9'
 };
 const MODULOS = {
   pro:      {nombre:'Cotización Pro con tu logo', e:'📄', desc:'Tu cotización sale como imagen, con tu logo, tus datos de pago y la fecha de validez. Se ve profesional y se manda en un toque.'},
   stock:    {nombre:'Control de Stock', e:'📦', desc:'Cuánto te queda de cada producto, aviso cuando algo se está terminando y la lista para pedirle a tu proveedor por WhatsApp. Se descuenta solo cuando marcas una venta.'},
-  mayorista:{nombre:'Modo Mayorista', e:'🏬', desc:'Precios especiales para negocios que te compran por cantidad: se aplican solos al elegir un cliente mayorista, y repites su pedido de siempre en un toque.'}
+  mayorista:{nombre:'Modo Mayorista', e:'🏬', desc:'Precios especiales para negocios que te compran por cantidad: se aplican solos al elegir un cliente mayorista, y repites su pedido de siempre en un toque.'},
+  wa:       {nombre:'WhatsApp Business listo', e:'💚', extra:true, desc:'Te arma la descripción de cada producto, los textos de tu perfil y tus imágenes para cargar tu catálogo de WhatsApp.'},
+  resp:     {nombre:'Respuestas a objeciones', e:'🗣️', extra:true, desc:'Eliges lo que te respondió el cliente y sale tu mensaje listo, con su nombre y su total.'}
 };
 
 /* ================= SHA-256 (sin depender del navegador) ================= */
@@ -338,7 +342,7 @@ function renderHoy(){
     <div class="todo" data-id="${esc(o.id)}">
       <div class="avatar">${initials(o.cliente)}</div>
       <div class="grow"><div class="t1">${esc(o.cliente || 'Sin nombre')}</div>
-        <div class="t2">Cotización de ${money(o.total)} · ${agoTxt(o.fecha)} · ${['1.er','2.º','3.er'][o.toques||0]} mensaje</div></div>
+        <div class="t2">Cotización de ${money(o.total)} · ${agoTxt(o.fecha)} · ${['1.er','2.º','3.er'][o.toques||0]} mensaje</div>${has('resp') ? `<button class="xt-r" data-todo="obj">🗣️ Ya me respondió</button>` : ''}</div>
       <button class="btn wa sm" data-todo="wa">💬</button>
       <button class="iconbtn" data-todo="ok" aria-label="Me compró" title="Me compró" style="height:42px;width:42px;min-width:42px">✅</button>
     </div>`).join('')
@@ -359,11 +363,12 @@ function renderHoy(){
   const datos = S.cots.length + S.productos.length;
   if(datos > 5 && (!S.cfg.lastBackup || daysAgo(S.cfg.lastBackup) >= 7))
     extra += `<div class="note" style="margin-bottom:14px;cursor:pointer" id="bkWarn">🛟 <span><b>Haz un respaldo.</b> ${S.cfg.lastBackup ? 'El último fue ' + agoTxt(S.cfg.lastBackup) : 'Todavía no hiciste ninguno'}. Toca aquí: tarda 10 segundos.</span></div>`;
-  const locked = Object.keys(MODULOS).filter(k => !has(k));
+  const locked = Object.keys(MODULOS).filter(k => !has(k) && !MODULOS[k].extra);
   if(locked.length) extra += `<div class="card"><h2>✨ Puedes sumarle</h2>${locked.map(k => `<div class="lock" data-lock="${k}" style="margin-bottom:8px"><div class="e">${MODULOS[k].e}</div><div><b>${MODULOS[k].nombre}</b><div class="muted small">${MODULOS[k].desc.split('.')[0]}.</div></div></div>`).join('')}</div>`;
   $('#hoyLocks').innerHTML = extra;
   const bk = $('#bkWarn'); if(bk) bk.onclick = () => exportData();
   if(typeof renderCobros === 'function') renderCobros();
+  if(typeof renderExtras === 'function') renderExtras();
 }
 function bindHoy(){
   $('#todoList').addEventListener('click', e => {
@@ -378,6 +383,7 @@ function bindHoy(){
       save(); renderHoy();
       toast(o.toques < 3 ? `Listo. Te lo vuelvo a recordar el ${fmtDate(o.proximo)}.` : 'Listo. Fue el último recordatorio.');
     }
+    if(b.dataset.todo === 'obj') openRespuestas(o);
     if(b.dataset.todo === 'ok'){ setEstado(o, 'vendido'); save(); askPago(o, renderHoy); }
   });
   $('#dormidosList').addEventListener('click', e => {
@@ -814,6 +820,7 @@ function renderHistorial(){
         ${has('pro')?`<button class="iconbtn" data-h="img" aria-label="Imagen" style="height:42px;flex:none">📄</button>`:''}
         <button class="iconbtn" data-h="del" aria-label="Borrar" style="height:42px;flex:none">🗑️</button>
       </div>
+      ${has('resp') && (o.estado==='pendiente'||o.estado==='respondio') ? `<button class="btn ghost sm" data-h="obj" style="width:100%;margin-top:8px">🗣️ ¿Qué te respondió?</button>` : ''}
     </div>`).join('') + (list.length > histMax ? `<button class="btn ghost" id="histMore">Ver más (quedan ${list.length - histMax})</button>` : '');
 }
 function repeatCot(o, editar){
@@ -835,6 +842,7 @@ function bindHistorial(){
     if(st){ const was = o.estado; setEstado(o, st.dataset.st); save(); renderHistorial(); if(st.dataset.st === 'vendido' && was !== 'vendido') askPago(o, renderHistorial); return; }
     const b = e.target.closest('[data-h]'); if(!b) return;
     if(b.dataset.h === 'wa') openWa(o.tel, o.mensaje || cotMessage(o));
+    if(b.dataset.h === 'obj') openRespuestas(o);
     if(b.dataset.h === 'rep') repeatCot(o);
     if(b.dataset.h === 'edit') repeatCot(o, true);
     if(b.dataset.h === 'pay') openPagos(o, renderHistorial);
@@ -911,6 +919,7 @@ function bindClientes(){
 let pText = '', seg = 'lista';
 function setSeg(s){ seg = s; $$('#prodSeg button').forEach(b => b.classList.toggle('on', b.dataset.seg === s)); $('#prodListView').style.display = s==='lista' ? '' : 'none'; $('#stockView').style.display = s==='stock' ? '' : 'none'; if(s==='stock') renderStock(); else renderProductos(); }
 function renderProductos(){
+  if(typeof renderExtras === 'function') renderExtras();
   $('#prodSeg').style.display = ''; $('#prodSeg [data-seg="stock"]').textContent = has('stock') ? '📦 Stock' : '📦 Stock 🔒';
   if(!has('stock') && seg !== 'lista'){ setSeg('lista'); return; }
   const sinPrecio = S.productos.filter(p => !hasPrice(p)).length;
@@ -986,14 +995,14 @@ function openProduct(id, preset){
     if(e.target.id === 'pScan'){ const keep = clone(p); openScanner(code => { keep.codigo = code; closeSheet(); openProduct(isNew?null:keep.id, keep); const otro = S.productos.find(x => x.id !== keep.id && String(x.codigo||'') === code); if(otro) toast(`Ojo: ese código ya lo tiene "${otro.nombre}"`); }); return; }
     const b = e.target.closest('[data-x]'); if(!b) return;
     const x = b.dataset.x;
-    if(x === 'cancel') closeSheet();
+    if(x === 'cancel'){ closeSheet(); if(!isNew && typeof trasProducto === 'function') trasProducto(p.id); }
     if(x === 'save'){
       p.nombre = String(p.nombre||'').trim();
       if(!p.nombre){ toast('Ponle un nombre'); return; }
       if(p.codigo && S.productos.some(o => o.id !== p.id && String(o.codigo||'') === String(p.codigo))){ toast('Ese código ya lo tiene otro producto'); return; }
       p.cat = String(p.cat||'').trim();
       if(isNew) S.productos.push(p); else S.productos[S.productos.findIndex(z => z.id === p.id)] = p;
-      guardarFoto(p); save(); closeSheet(); renderProductos(); toast('Producto guardado ✔');
+      guardarFoto(p); save(); closeSheet(); renderProductos(); toast('Producto guardado ✔'); if(!isNew && typeof trasProducto === 'function') trasProducto(p.id);
     }
     if(x === 'del' && confirm('¿Borrar este producto?')){
       S.productos = S.productos.filter(z => z.id !== p.id); S.carrito.lineas = S.carrito.lineas.filter(l => l.pid !== p.id);
@@ -1280,7 +1289,7 @@ function bindAjustes(){
 function tryCode(v){
   const h = codeHash(v);
   const k = Object.keys(CODES).find(x => CODES[x] === h);
-  if(!k || k === 'acceso'){ toast(k === 'acceso' ? 'Ese es el código de entrada: ya está activo.' : 'Ese código no es válido. Revísalo en tu correo.'); return false; }
+  if(!k || k === 'acceso'){ toast(k === 'acceso' ? 'Ese es el código de entrada: ya está activo.' : 'Ese código no es válido. Cópialo del PDF de tu compra.'); return false; }
   S.cfg.unlocks[k] = true; save(true); renderAll(); if($('#s-ajustes').classList.contains('on')) renderAjustes();
   toast(`✅ ${MODULOS[k].nombre} activado`);
   return true;

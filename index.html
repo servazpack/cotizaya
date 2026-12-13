@@ -209,6 +209,19 @@ nav.tabs .dot{position:absolute;top:8px;right:calc(50% - 20px);min-width:18px;he
 .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cols button{display:flex;align-items:center;gap:8px;min-height:48px;border:2px solid var(--line);border-radius:14px;background:#fff;padding:6px 10px;font-size:14px;font-weight:600;cursor:pointer}.cols button[aria-pressed="true"]{border-color:var(--acc);background:var(--tint)}.cols i{width:24px;height:24px;border-radius:50%;flex:none}
 .mj-no{display:block;margin:12px auto 0;min-height:44px;border:0;background:none;color:var(--slate3);font-size:14px;text-decoration:underline;cursor:pointer}
 .sheet .btn.dark:hover{color:#fff}
+/* Extras: WhatsApp Business listo y respuestas a objeciones */
+.xt-p{margin:10px 0 14px}.xt-p>div:first-child{display:flex;justify-content:space-between;align-items:baseline}.xt-p b{font-family:Poppins,sans-serif;font-size:17px}
+.xt-bar{height:10px;border-radius:9px;background:var(--edge);margin-top:6px;overflow:hidden}.xt-bar i{display:block;height:100%;border-radius:9px;background:var(--ok);transition:width .3s}
+.xt-tabs{display:flex;background:var(--edge);border-radius:14px;padding:4px;gap:2px}.xt-tabs button{flex:1;min-width:0;border:0;background:none;border-radius:10px;min-height:52px;padding:4px 2px;font-weight:700;font-size:13.5px;color:var(--slate2);cursor:pointer}.xt-tabs small{display:block;font-weight:600;font-size:12px;color:var(--slate3)}.xt-tabs button.on{background:#fff;color:var(--slate);box-shadow:0 2px 6px rgba(30,41,59,.08)}
+.xt-c{background:#fff;border:1px solid var(--edge);border-radius:16px;padding:14px;margin-top:12px}.xt-t{display:flex;justify-content:space-between;align-items:center;gap:10px}.xt-t b{font-family:Poppins,sans-serif;font-size:15.5px}.xt-c .msgbox{margin-top:8px}.xt-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.xt-a{background:var(--accSoft);color:var(--accText);border-radius:8px;padding:2px 9px;font-weight:700;font-size:14px}.xt-g{font-size:17px;margin:22px 0 2px}.sheet textarea.xt-ta{min-height:112px;font-size:16px;line-height:1.45;margin-top:8px}
+.xt-ok{display:block;width:100%;min-height:44px;margin-top:10px;border:2px solid var(--line);border-radius:12px;background:#fff;font-weight:600;font-size:14px;color:var(--slate2);cursor:pointer}.xt-ok.on{background:var(--okSoft);border-color:var(--okSoft);color:var(--ok)}
+.xt-v{border:0;background:none;padding:8px 0;min-height:44px;font-weight:700;color:var(--slate2);cursor:pointer}.xt-f{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--edge)}.xt-f>div{min-width:0}.xt-f span,.xt-d>span{display:block;font-size:13px;color:var(--slate3);font-weight:600}.xt-f b{overflow-wrap:anywhere}.xt-f .btn,.xt-q span{flex:none}.btn.hecho{background:var(--okSoft);border-color:var(--okSoft);color:var(--ok)}
+.xt-d{padding:12px 0}.xt-h{margin-top:12px}.xt-h label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}.xt-h .chips{margin-bottom:8px}
+.xt-im{margin-top:10px;min-height:90px}.xt-im img{display:block;width:100%;border-radius:12px}.xt-im.perfil img{width:150px;border-radius:50%;margin:0 auto}
+.xt-l{margin-top:10px;display:grid;gap:8px}.xt-l button{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;min-height:54px;border:1px solid var(--edge);border-radius:14px;background:#fff;padding:10px 14px;font-weight:600;font-size:16px;cursor:pointer}.xt-l i{font-style:normal;font-size:20px;color:var(--slate3)}
+.xt-q{display:flex;justify-content:space-between;gap:10px;background:var(--slate);color:#fff;border-radius:14px;padding:11px 14px;margin:8px 0 12px}.xt-q span{color:var(--accLt);font-weight:600}.xt-no{margin:10px 0 0;color:var(--red)}.msgbox mark{background:#FEF3C7;color:#7A4A06;border-radius:5px;padding:0 4px;font-weight:600}
+.xt-r{border:0;background:none;padding:6px 0 0;min-height:32px;font-weight:700;font-size:14px;color:var(--accText);cursor:pointer;text-align:left}
 .sheet .grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 12px}
 .photo-pick{display:flex;gap:12px;align-items:center}
 .photo-pick .thumb{width:84px;height:84px;font-size:38px;border-radius:16px}
@@ -261,6 +274,7 @@ video.scan{width:100%;border-radius:16px;background:#000;aspect-ratio:4/3;object
         <p class="muted small" style="margin:0 0 4px">Clientes que te compraron antes y llevan más de 60 días sin volver.</p>
         <div id="dormidosList"></div>
       </div>
+      <div id="hoyExtras"></div>
       <div id="hoyLocks"></div>
       <button class="btn" id="hoyCotizar">🧾 Hacer una cotización</button>
       <button class="btn ghost" data-catalogo style="margin-top:10px;width:100%">📲 Armar catálogo para tus Estados</button>
@@ -325,6 +339,7 @@ video.scan{width:100%;border-radius:16px;background:#000;aspect-ratio:4/3;object
           <div class="btns">
             <button class="btn" id="newProd">＋ Agregar producto</button>
             <button class="btn wa" data-catalogo>📲 Catálogo para tus Estados</button>
+            <div id="prodExtras" style="display:contents"></div>
             <div class="btns two" style="margin-top:0">
               <button class="btn ghost" id="quickPrices">💲 Poner precios</button>
               <button class="btn ghost" id="loadRubro">🎁 Productos de ejemplo</button>
@@ -416,7 +431,7 @@ video.scan{width:100%;border-radius:16px;background:#000;aspect-ratio:4/3;object
       <div class="card" id="mayoreoCard"></div>
       <div class="card">
         <h2>🔑 Tengo un código</h2>
-        <p class="muted small" style="margin:0 0 8px">Cada uno se activa con el código que te llegó al comprarlo:</p>
+        <p class="muted small" style="margin:0 0 8px">Cada uno se activa con el código que viene en el PDF de tu compra:</p>
         <div id="unlockList"></div>
         <div class="row" style="margin-top:12px"><input class="in" id="a-code" autocomplete="off" placeholder="Escribe tu código" style="text-transform:uppercase"><button class="btn dark sm" id="a-codeOk" style="flex:none">Activar</button></div>
       </div>
@@ -445,7 +460,7 @@ video.scan{width:100%;border-radius:16px;background:#000;aspect-ratio:4/3;object
         <h2>📲 Tenla en tu celular</h2>
         <div id="installBody"></div>
       </div>
-      <p class="foot">TeLoCotizo · versión 1.11</p>
+      <p class="foot">TeLoCotizo · versión 1.12</p>
     </section>
   </main>
 </div>
@@ -474,13 +489,15 @@ video.scan{width:100%;border-radius:16px;background:#000;aspect-ratio:4/3;object
 </div></div>
 <div class="toast" id="toast"></div>
 
-<script src="data.js?v=13"></script>
-<script src="fotos.js?v=13"></script>
-<script src="colores.js?v=13"></script>
-<script src="app.js?v=13"></script>
-<script src="report.js?v=13"></script>
-<script src="cobros.js?v=13"></script>
-<script src="catalogo.js?v=13"></script>
-<script src="mejoras.js?v=13"></script>
+<script src="data.js?v=14"></script>
+<script src="fotos.js?v=14"></script>
+<script src="colores.js?v=14"></script>
+<script src="app.js?v=14"></script>
+<script src="report.js?v=14"></script>
+<script src="cobros.js?v=14"></script>
+<script src="catalogo.js?v=14"></script>
+<script src="extras-datos.js?v=14"></script>
+<script src="mejoras.js?v=14"></script>
+<script src="extras.js?v=14"></script>
 </body>
 </html>

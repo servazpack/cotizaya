@@ -6,14 +6,18 @@
 const COMPRA = {
   pro:      {link:'', precio:'US$10'},
   stock:    {link:'', precio:'US$19'},
-  mayorista:{link:'', precio:'US$14'}
+  mayorista:{link:'', precio:'US$14'},
+  wa:       {link:'', precio:'US$7'},
+  resp:     {link:'', precio:'US$8'}
 };
 const AVISO = {diasAlEmpezar:3, cotizaciones:3, cadaDias:2, demora:1200};
 
 const SUMA = {
   stock:    {t:'Que no te pidan algo que ya se terminó', l:['Se descuenta solo cada vez que marcas una venta','Te avisa cuando queda poco de un producto','Te arma el pedido para tu proveedor, listo para WhatsApp']},
   pro:      {t:'Tu cotización, con tu logo', l:['Sale como imagen, lista para mandar por WhatsApp','Lleva tus datos, tus formas de pago y hasta cuándo vale','Tu logo también aparece en el catálogo para tus Estados']},
-  mayorista:{t:'Un precio para negocios, sin hacer cuentas', l:['El precio especial se aplica solo al elegir el cliente','Si cargaste tu costo, respeta tu margen mínimo','Repites el pedido de siempre en un toque']}
+  mayorista:{t:'Un precio para negocios, sin hacer cuentas', l:['El precio especial se aplica solo al elegir el cliente','Si cargaste tu costo, respeta tu margen mínimo','Repites el pedido de siempre en un toque']},
+  wa:       {t:'Tu catálogo de WhatsApp, sin escribir de cero', l:['La descripción de cada producto tuyo, lista para copiar','Tu bienvenida, tus respuestas rápidas y tu portada','Te avisa si cambias un precio y falta cambiarlo en WhatsApp']},
+  resp:     {t:'Qué contestar cuando te dicen «está caro»', l:['24 situaciones, con 3 formas de responder cada una','El mensaje sale con el nombre y el total de tu cliente','Ves qué te responden más y cuántas terminan en venta']}
 };
 
 /* Ejemplo armado con los productos de su propia tienda */
@@ -35,6 +39,8 @@ function ejemploMejora(k){
     if(!v.length) return '';
     return `<div class="mj-ej"><div class="mj-t">Ejemplo con tus precios, hasta 15 % menos</div>${v.map(p => fila(esc(p.nombre), `<s>${money(num(p.precio))}</s> ${money(mayPrice(p))}`)).join('')}<p>Tú eliges el porcentaje, o un precio fijo por producto.</p></div>`;
   }
+  if(k === 'wa') return '';
+  if(k === 'resp') return `<div class="mj-ej"><div class="mj-t">«Está caro»</div><div class="msgbox">${esc(respTexto(OBJECIONES[0].r[0][1], S.cots.find(c => c.estado === 'pendiente' || c.estado === 'respondio')))}</div></div>`;
   const o = S.cots[S.cots.length-1] && S.cots.slice().sort((a,b) => a.fecha < b.fecha ? 1 : -1)[0];
   const ls = o ? o.lineas.slice(0, 2).map(l => [l.nombre, money(num(l.precio) * num(l.cant))]) : conPrecio.slice(0, 2).map(p => [p.nombre, money(num(p.precio))]);
   if(!ls.length) return '';

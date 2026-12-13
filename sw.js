@@ -1,7 +1,7 @@
 // TeLoCotizo · service worker (funciona sin internet una vez abierta)
-const VERSION = 'telocotizo-v13';
+const VERSION = 'telocotizo-v14';
 const CORE = [
-  './', './index.html', './app.js', './colores.js', './fotos.js', './report.js', './cobros.js', './catalogo.js', './mejoras.js', './data.js', './manifest.webmanifest',
+  './', './index.html', './app.js', './colores.js', './fotos.js', './report.js', './cobros.js', './catalogo.js', './mejoras.js', './extras-datos.js', './extras.js', './data.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'
 ];
 
