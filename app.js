@@ -1323,7 +1323,7 @@ function showGate(){
   $('#gate').classList.add('on');
   const ok = () => {
     if(codeHash($('#gateCode').value) === CODES.acceso){ S.cfg.access = true; save(true); $('#gate').classList.remove('on'); if(!S.cfg.setup) setTimeout(openWelcome, 200); }
-    else toast('Ese código no es válido. Revísalo en el correo de tu compra.');
+    else toast('Ese código no es válido. Revísalo en el PDF «Empieza aquí».');
   };
   $('#gateOk').onclick = ok; $('#gateCode').onkeydown = e => { if(e.key === 'Enter') ok(); };
 }
