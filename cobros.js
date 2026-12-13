@@ -1,4 +1,4 @@
-// CotizaYa · Cobros: lo que te pagaron, lo que te deben y a quién cobrarle hoy
+// TeLoCotizo · Cobros: lo que te pagaron, lo que te deben y a quién cobrarle hoy
 'use strict';
 
 /* ================= DATOS =================

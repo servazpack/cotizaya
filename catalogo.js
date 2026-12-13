@@ -1,4 +1,4 @@
-// CotizaYa · Catálogo para los Estados de WhatsApp: placas verticales con fotos y precios
+// TeLoCotizo · Catálogo para los Estados de WhatsApp: placas verticales con fotos y precios
 'use strict';
 
 const CAT_TEMAS = {
@@ -128,7 +128,7 @@ async function catalogCanvas(prods, C){
     ctx.fillStyle = T.acc; roundRect(ctx, (W - pw) / 2, 1640, pw, 92, 46); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(wrapText(ctx, C.pie, pw - 60)[0], W / 2, 1700); ctx.textAlign = 'left';
   }
-  if(C.marca){ ctx.fillStyle = T.headSub || T.sub; ctx.globalAlpha = .75; ctx.font = F(500, 24); ctx.textAlign = 'center'; ctx.fillText('Catálogo hecho con CotizaYa', W / 2, 1790); ctx.textAlign = 'left'; ctx.globalAlpha = 1; }
+  if(C.marca){ ctx.fillStyle = T.headSub || T.sub; ctx.globalAlpha = .75; ctx.font = F(500, 24); ctx.textAlign = 'center'; ctx.fillText('Catálogo hecho con TeLoCotizo', W / 2, 1790); ctx.textAlign = 'left'; ctx.globalAlpha = 1; }
   return c;
 }
 function catPaginas(C){
@@ -170,7 +170,7 @@ function openCatalogo(){
     <div class="chips wrap">${chips([0,10,15,20,30].map(d => [String(d), d ? d + ' % OFF' : 'Sin descuento']), String(C.desc), 'data-desc')}</div>
     <label class="f" for="catPie">Texto de abajo</label>
     <input class="in" id="catPie" value="${esc(C.pie)}" maxlength="40" autocomplete="off">
-    <label class="switch"><span>Poner “Catálogo hecho con CotizaYa” chiquito</span><input type="checkbox" id="catMarca"${C.marca ? ' checked' : ''}></label>
+    <label class="switch"><span>Poner “Catálogo hecho con TeLoCotizo” chiquito</span><input type="checkbox" id="catMarca"${C.marca ? ' checked' : ''}></label>
     ${has('pro') ? (S.cfg.logo ? '' : `<p class="muted small" style="margin:0">Carga tu logo en Ajustes y aparece arriba.</p>`) : `<p class="muted small" style="margin:0">Con Cotización Pro aparece tu logo arriba.</p>`}
     <div class="btns"><button class="btn dark" id="catOk">Cerrar</button></div>`);
   let prevT, tok = 0;

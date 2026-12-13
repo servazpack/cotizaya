@@ -1,6 +1,6 @@
 {
-  "name": "CotizaYa",
-  "short_name": "CotizaYa",
+  "name": "TeLoCotizo",
+  "short_name": "TeLoCotizo",
   "description": "Cotiza en 1 minuto y manda la cotización por WhatsApp.",
   "lang": "es",
   "start_url": "./",

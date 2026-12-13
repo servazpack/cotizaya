@@ -1,4 +1,4 @@
-// CotizaYa · Bono 1: productos de ejemplo por rubro (sin precios: cada tienda pone los suyos)
+// TeLoCotizo · Bono 1: productos de ejemplo por rubro (sin precios: cada tienda pone los suyos)
 'use strict';
 window.RUBROS = [
   { id:'papeleria', nombre:'Papelería', emoji:'✏️', productos:[

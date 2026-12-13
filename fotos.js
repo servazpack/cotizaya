@@ -1,4 +1,4 @@
-// CotizaYa · Fotos grandes: se guardan aparte (IndexedDB) para que el catálogo salga nítido sin llenar la memoria
+// TeLoCotizo · Fotos grandes: se guardan aparte (IndexedDB) para que el catálogo salga nítido sin llenar la memoria
 'use strict';
 
 /* Cada producto guarda p.foto (chica, para las listas) y p.fotoHD (el nombre de la foto grande en IndexedDB).

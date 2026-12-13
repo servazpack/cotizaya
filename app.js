@@ -1,6 +1,6 @@
-// CotizaYa · app para cotizar en 1 minuto y mandar por WhatsApp
+// TeLoCotizo · app para cotizar en 1 minuto y mandar por WhatsApp
 'use strict';
-const KEY = 'cotizaya.v1';
+const KEY = 'cotizaya.v1'; // nombre interno viejo: no cambiarlo, es donde están los datos guardados
 const VERSION = '1.0';
 
 /* ================= CÓDIGOS (solo la huella SHA-256 de 'cotizaya|CODIGO') ================= */
@@ -386,17 +386,9 @@ function bindHoy(){
     openWa(c.tel, fillTpl(S.cfg.dorm, {nombre:firstName(c.nombre)}));
     c.dormContact = new Date().toISOString(); save(); renderHoy();
   });
+  ['#proCard','#mayoreoCard'].forEach(s => $(s).addEventListener('click', e => { const l = e.target.closest('[data-lock]'); if(l) openLockInfo(l.dataset.lock); }));
   $('#hoyLocks').addEventListener('click', e => { const l = e.target.closest('[data-lock]'); if(l) openLockInfo(l.dataset.lock); });
   $('#hoyCotizar').addEventListener('click', () => go('cotizar'));
-}
-function openLockInfo(k){
-  const m = MODULOS[k];
-  sheet(`<div class="grab"></div><h2>${m.e} ${m.nombre}</h2><p>${m.desc}</p>
-    <div class="note blue">🔑 <span>Si ya lo compraste, escribe el código que te llegó por correo.</span></div>
-    <div class="row" style="margin-top:12px"><input class="in" id="lkCode" placeholder="Tu código" style="text-transform:uppercase"><button class="btn dark sm" id="lkOk" style="flex:none">Activar</button></div>
-    <div class="btns"><button class="btn ghost" id="lkClose">Cerrar</button></div>`);
-  $('#lkOk').onclick = () => { if(tryCode($('#lkCode').value)) closeSheet(); };
-  $('#lkClose').onclick = closeSheet;
 }
 
 /* ================= COTIZAR ================= */
@@ -510,7 +502,7 @@ function openPersonalizado(){
     costoBase = m + d; // lo que sale de su bolsillo (su tiempo es parte de la ganancia)
     $('#peR').innerHTML = `<div class="lbl">Precio sugerido</div><div class="big">${money(precio)}</div>
       <div class="sub">Costo ${money(base)} → con ${fmtIn(num(c.demasia,10))} % por errores ${money(conDem)} → × ${fmtIn(num(c.mult,2))}</div>
-      ${num($('#peV').value,0)?'':'<div class="sub" style="color:#FDBA74">Escribe cuánto vale tu hora: tu tiempo también se cobra.</div>'}`;
+      ${num($('#peV').value,0)?'':'<div class="sub" style="color:var(--accLt)">Escribe cuánto vale tu hora: tu tiempo también se cobra.</div>'}`;
   };
   ['peM','peH','peV','peD'].forEach(id => $('#'+id).oninput = upd); upd();
   $('#peC').onclick = closeSheet;
@@ -674,7 +666,7 @@ async function quoteCanvas(o){
   ctx.font = F(500, 26); const notaLines = o.nota ? wrapText(ctx, o.nota, W - P*2) : [];
   let H = 300 + 260 + 150 + 70 + rows.reduce((a,r) => a + rowH(r), 0) + 60 + notaLines.length * 40 + (o.desc?100:0) + 140 + (o.anticipo?90:0) + 70 + (o.entrega?50:0) + (pagoLines.length ? 90 + pagoLines.length * 40 : 0) + 120;
   c.width = W; c.height = H;
-  ctx.fillStyle = '#FFF8EF'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = TC().cream; ctx.fillRect(0, 0, W, H);
   // banda superior (crece si el nombre o los datos ocupan más líneas)
   ctx.font = F(800, 54, 'Poppins');
   const txPre = logo ? P + 168 + 60 : P;
@@ -682,8 +674,8 @@ async function quoteCanvas(o){
   ctx.font = F(400, 26);
   const datPre = datos ? wrapText(ctx, datos.replace(/\n/g,' · '), W - txPre - 120).slice(0, 2) : [];
   const band = Math.max(280, 130 + (negPre.length - 1) * 60 + datPre.length * 34 + 50);
-  ctx.fillStyle = '#1E293B'; ctx.fillRect(0, 0, W, band);
-  ctx.fillStyle = '#F97316'; ctx.beginPath(); ctx.arc(W - 40, 30, 150, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = TC().slate; ctx.fillRect(0, 0, W, band);
+  ctx.fillStyle = TC().acc; ctx.beginPath(); ctx.arc(W - 40, 30, 150, 0, Math.PI*2); ctx.fill();
   let tx = P;
   if(logo){
     const s = 168, r = Math.min(s / logo.width, s / logo.height), w = logo.width * r, h = logo.height * r;
@@ -697,9 +689,9 @@ async function quoteCanvas(o){
   if(datos){ ctx.fillStyle = '#CBD5E1'; ctx.font = F(400, 26); wrapText(ctx, datos.replace(/\n/g,' · '), W - tx - 120).slice(0,2).forEach((t,i) => ctx.fillText(t, tx, 130 + negLines.length*60 + i*34)); }
   // título
   let y = band + 80;
-  ctx.fillStyle = '#EA580C'; ctx.font = F(800, 30, 'Poppins'); ctx.fillText(`COTIZACIÓN N.º ${o.num}`, P, y);
+  ctx.fillStyle = TC().acc2; ctx.font = F(800, 30, 'Poppins'); ctx.fillText(`COTIZACIÓN N.º ${o.num}`, P, y);
   ctx.fillStyle = '#64748B'; ctx.font = F(500, 28); ctx.textAlign = 'right'; ctx.fillText(fmtDateLong(o.editada || o.fecha), W - P, y); ctx.textAlign = 'left';
-  y += 54; ctx.fillStyle = '#1E293B'; ctx.font = F(700, 38, 'Poppins'); wrapText(ctx, o.cliente ? `Para: ${o.cliente}` : 'Cotización', W - P*2).slice(0, 2).forEach((t, i) => { if(i) y += 46; ctx.fillText(t, P, y); });
+  y += 54; ctx.fillStyle = TC().slate; ctx.font = F(700, 38, 'Poppins'); wrapText(ctx, o.cliente ? `Para: ${o.cliente}` : 'Cotización', W - P*2).slice(0, 2).forEach((t, i) => { if(i) y += 46; ctx.fillText(t, P, y); });
   // tabla
   y += 50; ctx.fillStyle = '#fff'; const tTop = y; const tH = rows.reduce((a,r) => a + rowH(r), 0) + 64;
   roundRect(ctx, P - 16, tTop, W - P*2 + 32, tH, 24); ctx.fill();
@@ -707,9 +699,9 @@ async function quoteCanvas(o){
   ctx.fillText('CANT.', P + 8, y); ctx.fillText('PRODUCTO', P + 130, y); ctx.textAlign = 'right'; ctx.fillText('IMPORTE', W - P - 8, y); ctx.textAlign = 'left';
   y += 16;
   rows.forEach((r, i) => {
-    if(i){ ctx.strokeStyle = '#F3E8D6'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(P + 8, y); ctx.lineTo(W - P - 8, y); ctx.stroke(); }
+    if(i){ ctx.strokeStyle = TC().edge; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(P + 8, y); ctx.lineTo(W - P - 8, y); ctx.stroke(); }
     const ty = y + 50;
-    ctx.fillStyle = '#1E293B'; ctx.font = F(700, 34); ctx.fillText(fmtIn(r.l.cant), P + 8, ty);
+    ctx.fillStyle = TC().slate; ctx.font = F(700, 34); ctx.fillText(fmtIn(r.l.cant), P + 8, ty);
     ctx.font = F(500, 34); r.lines.forEach((t, k) => ctx.fillText(t, P + 130, ty + k*42));
     ctx.font = F(700, 34); ctx.textAlign = 'right'; ctx.fillText(money(r.l.precio * r.l.cant), W - P - 8, ty);
     ctx.font = F(400, 24); ctx.fillStyle = '#64748B'; ctx.fillText(`${money(r.l.precio)} c/u`, W - P - 8, ty + 36); ctx.textAlign = 'left';
@@ -717,15 +709,15 @@ async function quoteCanvas(o){
   });
   y = tTop + tH + 40;
   if(o.desc){
-    ctx.fillStyle = '#334155'; ctx.font = F(500, 30);
+    ctx.fillStyle = TC().slate2; ctx.font = F(500, 30);
     ctx.fillText('Subtotal', P, y); ctx.textAlign='right'; ctx.fillText(money(o.subtotal), W-P, y); ctx.textAlign='left'; y += 44;
     ctx.fillText(`Descuento ${fmtIn(o.descPct)} %`, P, y); ctx.textAlign='right'; ctx.fillText('− ' + money(o.desc), W-P, y); ctx.textAlign='left'; y += 56;
   }
-  ctx.fillStyle = '#1E293B'; roundRect(ctx, P - 16, y - 10, W - P*2 + 32, 120, 24); ctx.fill();
+  ctx.fillStyle = TC().slate; roundRect(ctx, P - 16, y - 10, W - P*2 + 32, 120, 24); ctx.fill();
   ctx.fillStyle = '#CBD5E1'; ctx.font = F(700, 24); ctx.fillText('TOTAL', P + 12, y + 40);
-  ctx.fillStyle = '#FDBA74'; ctx.font = F(800, 64, 'Poppins'); ctx.textAlign = 'right'; ctx.fillText(money(o.total), W - P - 12, y + 80); ctx.textAlign = 'left';
+  ctx.fillStyle = TC().accLt; ctx.font = F(800, 64, 'Poppins'); ctx.textAlign = 'right'; ctx.fillText(money(o.total), W - P - 12, y + 80); ctx.textAlign = 'left';
   y += 160;
-  ctx.fillStyle = '#334155'; ctx.font = F(500, 30);
+  ctx.fillStyle = TC().slate2; ctx.font = F(500, 30);
   if(o.anticipo){
     ctx.fillText(`Anticipo (${fmtIn(o.pct)} %)`, P, y); ctx.textAlign='right'; ctx.font = F(700, 30); ctx.fillText(money(o.anticipo), W-P, y); ctx.textAlign='left'; y += 44;
     ctx.font = F(500, 30); ctx.fillText('Resto al entregar', P, y); ctx.textAlign='right'; ctx.fillText(money(r2(o.total - o.anticipo)), W-P, y); ctx.textAlign='left'; y += 50;
@@ -736,8 +728,8 @@ async function quoteCanvas(o){
   if(o.entrega){ ctx.fillText(`Entrega: ${fmtDateLong(o.entrega)}`, P, y); y += 44; }
   notaLines.forEach(t => { ctx.fillText(t, P, y); y += 40; }); if(notaLines.length) y += 4;
   if(pagoLines.length){
-    y += 16; ctx.fillStyle = '#FFEDD5'; roundRect(ctx, P - 16, y, W - P*2 + 32, 70 + pagoLines.length*40, 24); ctx.fill();
-    ctx.fillStyle = '#7C2D12'; ctx.font = F(700, 24); ctx.fillText('FORMAS DE PAGO', P + 12, y + 44);
+    y += 16; ctx.fillStyle = TC().accSoft; roundRect(ctx, P - 16, y, W - P*2 + 32, 70 + pagoLines.length*40, 24); ctx.fill();
+    ctx.fillStyle = TC().accText; ctx.font = F(700, 24); ctx.fillText('FORMAS DE PAGO', P + 12, y + 44);
     ctx.font = F(500, 28); pagoLines.forEach((t,i) => ctx.fillText(t, P + 12, y + 88 + i*40));
     y += 90 + pagoLines.length*40;
   }
@@ -919,7 +911,7 @@ function bindClientes(){
 let pText = '', seg = 'lista';
 function setSeg(s){ seg = s; $$('#prodSeg button').forEach(b => b.classList.toggle('on', b.dataset.seg === s)); $('#prodListView').style.display = s==='lista' ? '' : 'none'; $('#stockView').style.display = s==='stock' ? '' : 'none'; if(s==='stock') renderStock(); else renderProductos(); }
 function renderProductos(){
-  $('#prodSeg').style.display = has('stock') ? '' : 'none';
+  $('#prodSeg').style.display = ''; $('#prodSeg [data-seg="stock"]').textContent = has('stock') ? '📦 Stock' : '📦 Stock 🔒';
   if(!has('stock') && seg !== 'lista'){ setSeg('lista'); return; }
   const sinPrecio = S.productos.filter(p => !hasPrice(p)).length;
   $('#noPriceWarn').innerHTML = sinPrecio ? `<div class="note" style="margin:6px 0 8px;cursor:pointer" id="npw">💲 <span><b>${sinPrecio} ${sinPrecio===1?'producto':'productos'} sin precio.</b> Toca aquí para ponerlos todos de una vez.</span></div>` : '';
@@ -1070,7 +1062,7 @@ function bindProductos(){
     closeSheet(); const p = S.productos.find(x => String(x.codigo||'') === code);
     if(p) openProduct(p.id); else openProduct(null, {codigo:code});
   }));
-  $('#prodSeg').addEventListener('click', e => { const b = e.target.closest('[data-seg]'); if(b) setSeg(b.dataset.seg); });
+  $('#prodSeg').addEventListener('click', e => { const b = e.target.closest('[data-seg]'); if(!b) return; if(b.dataset.seg === 'stock' && !has('stock')) openLockInfo('stock'); else setSeg(b.dataset.seg); });
   bindStock();
 }
 
@@ -1208,7 +1200,7 @@ function setMoneda(code){
 }
 function renderAjustes(){
   const c = S.cfg;
-  $('#a-negocio').value = c.negocio||'';
+  $('#a-negocio').value = c.negocio||''; $('#a-color').innerHTML = coloresHtml();
   $('#a-pais').innerHTML = `<option value="">Elegir…</option>` + PAISES.map(([id,n]) => `<option value="${id}"${c.pais===id?' selected':''}>${n}</option>`).join('');
   // la moneda se elige aparte del país; el símbolo siempre se puede retocar
   $('#a-moneda').innerHTML = monedaOptions(c.monedaCode || 'otra');
@@ -1230,13 +1222,13 @@ function renderAjustes(){
     <label class="f" for="a-proPago">Formas de pago</label>
     <textarea class="in" id="a-proPago" placeholder="Ej.: Transferencia: Banco X, cuenta 1234…&#10;Efectivo en tienda">${esc(c.proPago)}</textarea>
     <div class="btns"><button class="btn ghost" id="proPrev">👀 Ver un ejemplo</button></div>`
-    : `<h2>📄 Cotización Pro <span class="badge b-dormido">🔒</span></h2><p class="muted small" style="margin:0">${MODULOS.pro.desc}</p>`;
+    : `<h2>📄 Cotización Pro <span class="badge b-dormido">🔒</span></h2><p class="muted small" style="margin:0">${MODULOS.pro.desc}</p><div class="btns"><button class="btn ghost" data-lock="pro">Ver qué suma</button></div>`;
   $('#mayoreoCard').innerHTML = has('mayorista') ? `<h2>🏬 Modo Mayorista</h2>
     <p class="muted small" style="margin:0">Cuando el cliente es mayorista, cada producto baja este porcentaje. Si cargaste lo que te cuesta, nunca baja de tu costo más el margen mínimo.</p>
     <div class="grid2"><div><label class="f" for="a-mayPct">Descuento mayorista (%)</label><input class="in" id="a-mayPct" inputmode="decimal" value="${fmtIn(num(c.mayPct,15))}"></div>
     <div><label class="f" for="a-mayMargen">Margen mínimo (%)</label><input class="in" id="a-mayMargen" inputmode="decimal" value="${fmtIn(num(c.mayMargen,10))}"></div></div>
     <p class="muted small" style="margin:8px 0 0">También puedes poner un precio mayorista fijo en cada producto. Para repetir el pedido de siempre: Clientes → el cliente → 🔁.</p>`
-    : `<h2>🏬 Modo Mayorista <span class="badge b-dormido">🔒</span></h2><p class="muted small" style="margin:0">${MODULOS.mayorista.desc}</p>`;
+    : `<h2>🏬 Modo Mayorista <span class="badge b-dormido">🔒</span></h2><p class="muted small" style="margin:0">${MODULOS.mayorista.desc}</p><div class="btns"><button class="btn ghost" data-lock="mayorista">Ver qué suma</button></div>`;
   $('#unlockList').innerHTML = Object.entries(MODULOS).map(([k,m]) => `<div style="font-size:15px;font-weight:600;padding:3px 0">${has(k)?'✅':'🔒'} ${m.e} ${m.nombre}</div>`).join('');
   $('#lastBackup').textContent = c.lastBackup ? `Último respaldo: ${fmtDateLong(c.lastBackup)}.` : 'Todavía no descargaste ningún respaldo.';
   updateCur(); renderInstall();
@@ -1248,7 +1240,7 @@ function bindAjustes(){
   const nums = {'a-validez':'validez','a-anticipo':'anticipo','a-mult':'mult','a-demasia':'demasia','a-hora':'hora','a-mayPct':'mayPct','a-mayMargen':'mayMargen'};
   sc.addEventListener('input', e => {
     const id = e.target.id;
-    if(map[id]){ S.cfg[map[id]] = e.target.value; save(); if(id==='a-negocio') $('#brand').textContent = S.cfg.negocio || 'CotizaYa'; if(id==='a-simbolo') updateCur(); }
+    if(map[id]){ S.cfg[map[id]] = e.target.value; save(); if(id==='a-negocio') $('#brand').textContent = S.cfg.negocio || 'TeLoCotizo'; if(id==='a-simbolo') updateCur(); }
     if(nums[id]){ const v = num(e.target.value, NaN); if(isFinite(v) && v >= 0) { S.cfg[nums[id]] = v; save(); } }
     const sg = {'a-seg1':0,'a-seg2':1,'a-seg3':2}[id]; if(sg != null){ S.cfg.segs[sg] = e.target.value; save(); }
   });
@@ -1281,7 +1273,7 @@ function bindAjustes(){
       localStorage.setItem(KEY, JSON.stringify(d)); load();
       try { await fotosDeRespaldo(fotos); } catch(err){ console.warn('fotos grandes sin cargar', err); }
       renderAll(); renderAjustes(); toast('Respaldo cargado ✔');
-    } catch(err){ toast('Ese archivo no es un respaldo de CotizaYa'); }
+    } catch(err){ toast('Ese archivo no es un respaldo de TeLoCotizo'); }
     e.target.value = '';
   });
 }
@@ -1297,10 +1289,10 @@ async function exportData(){
   const prevBackup = S.cfg.lastBackup;
   S.cfg.lastBackup = new Date().toISOString();
   const blob = new Blob([JSON.stringify(Object.assign({}, S, {fotos: await fotosParaRespaldo()}))], {type:'application/json'});
-  const name = 'cotizaya-respaldo-' + dkey() + '.json';
+  const name = 'telocotizo-respaldo-' + dkey() + '.json';
   const file = new File([blob], name, {type:'application/json'});
   if(navigator.canShare && /android|iphone|ipad/i.test(navigator.userAgent) && navigator.canShare({files:[file]})){
-    try { await navigator.share({files:[file], title:'Respaldo de CotizaYa'}); save(true); toast('Respaldo listo ✔ Guárdalo en tu WhatsApp o correo.'); renderAll(); return; } catch(e){ if(e && e.name === 'AbortError'){ S.cfg.lastBackup = prevBackup; toast('No se guardó el respaldo.'); return; } }
+    try { await navigator.share({files:[file], title:'Respaldo de TeLoCotizo'}); save(true); toast('Respaldo listo ✔ Guárdalo en tu WhatsApp o correo.'); renderAll(); return; } catch(e){ if(e && e.name === 'AbortError'){ S.cfg.lastBackup = prevBackup; toast('No se guardó el respaldo.'); return; } }
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -1346,6 +1338,7 @@ function openWelcome(){
     <div id="w-simW" style="display:${S.cfg.monedaCode==='otra'?'':'none'}"><label class="f" for="w-sim">Símbolo</label><input class="in" id="w-sim" maxlength="5" value="${esc(S.cfg.moneda)}"></div>
     <label class="f" for="w-neg">2. ¿Cómo se llama tu negocio?</label>
     <input class="in" id="w-neg" value="${esc(S.cfg.negocio)}" placeholder="Ej.: Papelería Lupita" autocomplete="off">
+    <label class="f">Elige el color de tu app</label>${coloresHtml()}
     <label class="f">3. ¿Qué vendes? <span class="muted small">(te cargo productos de ejemplo)</span></label>
     <div class="grid2" id="w-rub">${RUBROS.map(x => `<button class="chip${rub===x.id?' on':''}" data-rb="${x.id}" style="min-height:52px;white-space:normal;border-radius:16px">${x.emoji} ${x.nombre}</button>`).join('')}<button class="chip${rub==='no'?' on':''}" data-rb="no" style="min-height:52px;white-space:normal;border-radius:16px">✍️ Prefiero cargar los míos</button></div>
     <div class="btns"><button class="btn" id="w-ok">Empezar</button></div>`, {locked:true});
@@ -1364,7 +1357,7 @@ function openWelcome(){
       S.cfg.setup = true;
       let n = 0; if(rub && rub !== 'no'){ S.cfg.rubro = rub; n = loadRubro(rub); }
       save(true); closeSheet(); renderAll();
-      $('#brand').textContent = S.cfg.negocio || 'CotizaYa';
+      $('#brand').textContent = S.cfg.negocio || 'TeLoCotizo';
       if(n){ go('productos'); toast(`${n} productos cargados ✔ Ahora ponles tu precio.`); setTimeout(openQuickPrices, 500); }
       else { go('productos'); setTimeout(() => openProduct(null), 400); }
     }
@@ -1398,7 +1391,8 @@ function go(tab){
 $$('nav.tabs button').forEach(b => b.addEventListener('click', () => go(b.dataset.tab)));
 $('#openAjustes').addEventListener('click', () => go(current === 'ajustes' ? 'hoy' : 'ajustes'));
 function renderAll(){
-  $('#brand').textContent = S.cfg.negocio || 'CotizaYa';
+  aplicarColor();
+  $('#brand').textContent = S.cfg.negocio || 'TeLoCotizo';
   if(current === 'hoy') renderHoy(); else { const d = todos().length, dot = $('#todoDot'); dot.style.display = d ? '' : 'none'; dot.textContent = d; if(typeof renderCobros === 'function') renderCobros(); }
   if(current === 'cotizar') renderCotizar();
   if(current === 'historial') renderHistorial();
@@ -1408,7 +1402,7 @@ function renderAll(){
 }
 
 /* ================= ARRANQUE ================= */
-load();
+load(); aplicarColor();
 bindHoy(); bindCotizar(); bindHistorial(); bindClientes(); bindProductos(); bindAjustes();
 go('hoy');
 if(!S.cfg.access) showGate();

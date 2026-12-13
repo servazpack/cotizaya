@@ -1,4 +1,4 @@
-// CotizaYa · Reporte del mes: resumen en pantalla y descarga como imagen, PDF o Excel
+// TeLoCotizo · Reporte del mes: resumen en pantalla y descarga como imagen, PDF o Excel
 'use strict';
 
 /* ================= DATOS ================= */
@@ -73,7 +73,7 @@ function openReport(){
     const mx = max(list.map(x => x[key]));
     return list.map((x, i) => `<div style="margin:8px 0">
       <div class="row" style="justify-content:space-between;font-size:14px;gap:8px"><span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${i+1}. ${esc(x.nombre)}</span><b style="flex:none">${money(x[key])}</b></div>
-      <div style="height:10px;border-radius:6px;background:#FFEDD5;margin-top:4px"><div style="height:10px;border-radius:6px;background:${i===0?'#F97316':'#FDBA74'};width:${Math.max(3, x[key] / mx * 100)}%"></div></div>
+      <div style="height:10px;border-radius:6px;background:${TC().accSoft};margin-top:4px"><div style="height:10px;border-radius:6px;background:${i===0?TC().acc:TC().accLt};width:${Math.max(3, x[key] / mx * 100)}%"></div></div>
       <div class="muted small">${label(x)}</div></div>`).join('');
   };
   const dmx = max(D.porDia);
@@ -98,7 +98,7 @@ function openReport(){
     </div>
     ${extra.length ? `<div class="note blue" style="margin-top:12px">💡 <span>${extra.join(' ')}</span></div>` : ''}
     ${D.total ? `<h3 style="margin:18px 0 6px">📈 Ventas de cada día</h3>
-    <div style="display:flex;align-items:flex-end;gap:2px;height:110px;padding:6px 0;border-bottom:2px solid #F1E4D3">${D.porDia.map((v,i) => `<div title="${i+1}: ${money(v)}" style="flex:1;border-radius:3px 3px 0 0;background:${v===D.mejorDia.v&&v?'#F97316':'#FDBA74'};height:${v ? Math.max(4, v/dmx*100) : 0}%"></div>`).join('')}</div>
+    <div style="display:flex;align-items:flex-end;gap:2px;height:110px;padding:6px 0;border-bottom:2px solid #F1E4D3">${D.porDia.map((v,i) => `<div title="${i+1}: ${money(v)}" style="flex:1;border-radius:3px 3px 0 0;background:${v===D.mejorDia.v&&v?TC().acc:TC().accLt};height:${v ? Math.max(4, v/dmx*100) : 0}%"></div>`).join('')}</div>
     <div class="row muted small" style="justify-content:space-between"><span>1</span><span>${Math.ceil(D.porDia.length/2)}</span><span>${D.porDia.length}</span></div>
     ${D.mejorDia.v ? `<p class="muted small" style="margin:4px 0 0">Tu mejor día fue el ${D.mejorDia.d}: ${money(D.mejorDia.v)}.</p>` : ''}
     <h3 style="margin:18px 0 0">👑 Clientes que más compraron</h3>
@@ -148,19 +148,19 @@ async function reportCanvas(D){
   const RH = 118;
   const H = 300 + 470 + (D.total ? 500 : 0) + (topC.length ? 140 + topC.length * RH : 0) + (topP.length ? 140 + topP.length * RH : 0) + 120;
   c.width = W; c.height = H;
-  ctx.fillStyle = '#FFF8EF'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = TC().cream; ctx.fillRect(0, 0, W, H);
   // encabezado
-  ctx.fillStyle = '#1E293B'; ctx.fillRect(0, 0, W, 250);
-  ctx.fillStyle = '#F97316'; ctx.beginPath(); ctx.arc(W - 40, 30, 150, 0, Math.PI*2); ctx.fill();
-  ctx.fillStyle = '#FDBA74'; ctx.font = F(800, 26, 'Poppins'); ctx.fillText((S.cfg.negocio || 'Mi negocio').toUpperCase().slice(0, 40), P, 100);
+  ctx.fillStyle = TC().slate; ctx.fillRect(0, 0, W, 250);
+  ctx.fillStyle = TC().acc; ctx.beginPath(); ctx.arc(W - 40, 30, 150, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = TC().accLt; ctx.font = F(800, 26, 'Poppins'); ctx.fillText((S.cfg.negocio || 'Mi negocio').toUpperCase().slice(0, 40), P, 100);
   ctx.fillStyle = '#fff'; ctx.font = F(800, 60, 'Poppins'); ctx.fillText(`Reporte de ${monthName(D.ym, false).toLowerCase()}`, P, 172);
   ctx.fillStyle = '#CBD5E1'; ctx.font = F(500, 28); ctx.fillText(String(Math.floor(D.ym / 12)), P, 216);
   // tarjetas
   let y = 300;
   const card = (x, yy, w, h, dark, t1, big, t2) => {
-    ctx.fillStyle = dark ? '#1E293B' : '#fff'; roundRect(ctx, x, yy, w, h, 28); ctx.fill();
+    ctx.fillStyle = dark ? TC().slate : '#fff'; roundRect(ctx, x, yy, w, h, 28); ctx.fill();
     ctx.fillStyle = dark ? '#CBD5E1' : '#64748B'; ctx.font = F(600, 26); ctx.fillText(t1, x + 32, yy + 52);
-    ctx.fillStyle = dark ? '#FDBA74' : '#1E293B'; ctx.font = F(800, dark ? 72 : 46, 'Poppins'); ctx.fillText(big, x + 32, yy + (dark ? 136 : 112));
+    ctx.fillStyle = dark ? TC().accLt : TC().slate; ctx.font = F(800, dark ? 72 : 46, 'Poppins'); ctx.fillText(big, x + 32, yy + (dark ? 136 : 112));
     if(t2){ ctx.fillStyle = dark ? '#E2E8F0' : '#64748B'; ctx.font = F(500, 24); wrapText(ctx, t2, w - 64).slice(0,2).forEach((t,i) => ctx.fillText(t, x + 32, yy + (dark ? 178 : 152) + i * 30)); }
   };
   const cw = (W - P*2 - 24) / 2;
@@ -173,29 +173,29 @@ async function reportCanvas(D){
   y += 260;
   // ventas por día
   if(D.total){
-    ctx.fillStyle = '#1E293B'; ctx.font = F(800, 34, 'Poppins'); ctx.fillText('Ventas de cada día', P, y + 10);
+    ctx.fillStyle = TC().slate; ctx.font = F(800, 34, 'Poppins'); ctx.fillText('Ventas de cada día', P, y + 10);
     const gx = P, gy = y + 50, gw = W - P*2, gh = 260, n = D.porDia.length, bw = gw / n, mx = Math.max(1, ...D.porDia);
     ctx.fillStyle = '#fff'; roundRect(ctx, gx - 16, gy - 16, gw + 32, gh + 80, 24); ctx.fill();
-    D.porDia.forEach((v, i) => { if(!v) return; const h = Math.max(6, v / mx * (gh - 20)); ctx.fillStyle = v === D.mejorDia.v ? '#F97316' : '#FDBA74'; roundRect(ctx, gx + i * bw + 3, gy + gh - h, bw - 6, h, 6); ctx.fill(); });
+    D.porDia.forEach((v, i) => { if(!v) return; const h = Math.max(6, v / mx * (gh - 20)); ctx.fillStyle = v === D.mejorDia.v ? TC().acc : TC().accLt; roundRect(ctx, gx + i * bw + 3, gy + gh - h, bw - 6, h, 6); ctx.fill(); });
     ctx.fillStyle = '#E8DCCB'; ctx.fillRect(gx, gy + gh, gw, 3);
     ctx.fillStyle = '#64748B'; ctx.font = F(500, 22); ctx.textAlign = 'center';
     [1, 5, 10, 15, 20, 25, n].forEach(d => ctx.fillText(String(d), gx + (d - 0.5) * bw, gy + gh + 36));
     ctx.textAlign = 'left';
-    if(D.mejorDia.v){ ctx.fillStyle = '#EA580C'; ctx.font = F(700, 26); ctx.fillText(`Mejor día: el ${D.mejorDia.d}, con ${money(D.mejorDia.v)}${D.diaFuerte ? ` · los ${D.diaFuerte.endsWith('s') ? D.diaFuerte : D.diaFuerte + 's'} vendes más` : ''}`, gx, gy + gh + 118); }
+    if(D.mejorDia.v){ ctx.fillStyle = TC().acc2; ctx.font = F(700, 26); ctx.fillText(`Mejor día: el ${D.mejorDia.d}, con ${money(D.mejorDia.v)}${D.diaFuerte ? ` · los ${D.diaFuerte.endsWith('s') ? D.diaFuerte : D.diaFuerte + 's'} vendes más` : ''}`, gx, gy + gh + 118); }
     y += 500;
   }
   const ranking = (titulo, list, sub) => {
     if(!list.length) return;
-    ctx.fillStyle = '#1E293B'; ctx.font = F(800, 34, 'Poppins'); ctx.fillText(titulo, P, y + 10); y += 40;
+    ctx.fillStyle = TC().slate; ctx.font = F(800, 34, 'Poppins'); ctx.fillText(titulo, P, y + 10); y += 40;
     ctx.fillStyle = '#fff'; roundRect(ctx, P - 16, y, W - P*2 + 32, list.length * RH + 24, 24); ctx.fill(); y += 24;
     const mx = Math.max(1, ...list.map(x => x.monto));
     list.forEach((x, i) => {
-      ctx.fillStyle = '#1E293B'; ctx.font = F(700, 28);
+      ctx.fillStyle = TC().slate; ctx.font = F(700, 28);
       const name = wrapText(ctx, `${i+1}. ${x.nombre}`, W - P*2 - 260)[0];
       ctx.fillText(name, P + 8, y + 40);
       ctx.textAlign = 'right'; ctx.font = F(800, 28, 'Poppins'); ctx.fillText(money(x.monto), W - P - 8, y + 40); ctx.textAlign = 'left';
-      ctx.fillStyle = '#FFEDD5'; roundRect(ctx, P + 8, y + 56, W - P*2 - 16, 14, 7); ctx.fill();
-      ctx.fillStyle = i === 0 ? '#F97316' : '#FDBA74'; roundRect(ctx, P + 8, y + 56, Math.max(14, (W - P*2 - 16) * x.monto / mx), 14, 7); ctx.fill();
+      ctx.fillStyle = TC().accSoft; roundRect(ctx, P + 8, y + 56, W - P*2 - 16, 14, 7); ctx.fill();
+      ctx.fillStyle = i === 0 ? TC().acc : TC().accLt; roundRect(ctx, P + 8, y + 56, Math.max(14, (W - P*2 - 16) * x.monto / mx), 14, 7); ctx.fill();
       ctx.fillStyle = '#64748B'; ctx.font = F(500, 22); ctx.fillText(sub(x), P + 8, y + 98);
       y += RH;
     });
@@ -204,7 +204,7 @@ async function reportCanvas(D){
   ranking('Clientes que más compraron', topC, x => `${x.n} ${x.n===1?'compra':'compras'}`);
   ranking('Productos más vendidos', topP, x => `${fmtIn(x.cant)} ${x.cant===1?'unidad':'unidades'}${x.conCosto && !repHideGan ? ` · te dejó ${money(x.gan)}` : ''}`);
   ctx.fillStyle = '#94A3B8'; ctx.font = F(500, 22); ctx.textAlign = 'center';
-  ctx.fillText(`Hecho con CotizaYa · ${new Date().toLocaleDateString('es', {day:'numeric', month:'long', year:'numeric'})}`, W/2, H - 50);
+  ctx.fillText(`Hecho con TeLoCotizo · ${new Date().toLocaleDateString('es', {day:'numeric', month:'long', year:'numeric'})}`, W/2, H - 50);
   ctx.textAlign = 'left';
   return c;
 }

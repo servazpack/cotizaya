@@ -1,7 +1,7 @@
-// CotizaYa · service worker (funciona sin internet una vez abierta)
-const VERSION = 'cotizaya-v11';
+// TeLoCotizo · service worker (funciona sin internet una vez abierta)
+const VERSION = 'telocotizo-v12';
 const CORE = [
-  './', './index.html', './app.js', './fotos.js', './report.js', './cobros.js', './catalogo.js', './data.js', './manifest.webmanifest',
+  './', './index.html', './app.js', './colores.js', './fotos.js', './report.js', './cobros.js', './catalogo.js', './mejoras.js', './data.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'
 ];
 
