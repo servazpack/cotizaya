@@ -179,7 +179,6 @@ function openWaNegocio(pid){
 // Si fue a editar el producto desde aquí, vuelve a la misma ficha
 let volverA = '';
 function trasProducto(id){ if(volverA === id) setTimeout(() => waProducto(id), 0); volverA = ''; }
-$('#sheetBg').addEventListener('click', e => { if(e.target.id === 'sheetBg') volverA = ''; });
 
 /* Un producto: cada campo en el orden en que WhatsApp lo pide */
 function waProducto(id){
@@ -316,7 +315,7 @@ function respMia(id, o){
   const x = OBJECIONES.find(y => y.id === id), r = respCfg();
   sheet(`<div class="grab"></div><h2>Tu respuesta a «${x.t}»</h2><p class="muted small" style="margin:0 0 8px">Escribe {nombre} y {total} donde quieras que se completen solos.</p>
     <textarea class="in" id="miT" style="min-height:150px" aria-label="Tu respuesta">${esc(r.mias[id] || 'Te entiendo, {nombre}. ')}</textarea>
-    <div class="btns two"><button class="btn ghost" id="miC">Cancelar</button><button class="btn dark" id="miOk">Guardar</button></div>${r.mias[id] ? `<div class="btns"><button class="btn danger" id="miX">Borrar la mía</button></div>` : ''}`);
+    <div class="btns two"><button class="btn ghost" id="miC">Cancelar</button><button class="btn dark" id="miOk">Guardar</button></div>${r.mias[id] ? `<div class="btns"><button class="btn danger" id="miX">Borrar la mía</button></div>` : ''}`, {cuida:true});
   $('#miC').onclick = () => respVer(id, o);
   $('#miOk').onclick = () => { const v = $('#miT').value.trim(); if(!v) return toast('Escribe tu respuesta'); r.mias[id] = v; save(); respVer(id, o); toast('Guardada ✔'); };
   if($('#miX')) $('#miX').onclick = () => { delete r.mias[id]; save(); respVer(id, o); };

@@ -64,7 +64,7 @@ function askPago(o, after){
       <div class="chips wrap" id="pgFechas">${fechas.map(([v,t], i) => `<button class="chip${i===0?' on':''}" data-fe="${v}">${t}</button>`).join('')}</div>
       <input class="in" type="date" id="pgDate" value="${fechas[0][0]}" style="margin-top:8px">
       <div class="btns"><button class="btn dark" id="pgOk">Listo</button></div>
-    </div>`, {onClose: after});
+    </div>`, {onClose: after, alSalir: () => toast('Quedó como pagada. Si te deben algo, cámbialo en Historial, en Pagos.')});
   let modo = '';
   $('#sheet').onclick = e => {
     const op = e.target.closest('[data-pg]');

@@ -274,10 +274,75 @@ function cotMessage(o){ // vuelve a armar el mensaje de una cotización guardada
 /* ================= HELPERS DE UI ================= */
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
-let sheetOpts = {};
-function sheet(html, opts){ sheetOpts = opts || {}; $('#sheet').innerHTML = html; $('#sheetBg').classList.add('on'); document.body.style.overflow = 'hidden'; $('#sheet').scrollTop = 0; }
-function closeSheet(){ stopScan(); $('#sheetBg').classList.remove('on'); document.body.style.overflow = ''; const s = $('#sheet'); s.oninput = s.onchange = s.onclick = null; const f = sheetOpts.onClose; sheetOpts = {}; if(f) f(); }
-$('#sheetBg').addEventListener('click', e => { if(e.target.id === 'sheetBg' && !sheetOpts.locked) closeSheet(); });
+/* Hojas. Opciones: locked (no se puede cerrar), onClose (siempre que se cierra),
+   alSalir (solo si la persona la cierra sin terminar), cuida (pregunta antes de perder lo escrito) */
+let sheetOpts = {}, tocado = false, vigia = null;
+const CAB = `<div class="sh-top"><div class="grab"></div><button class="sh-x" type="button" aria-label="Cerrar">✕</button></div>`;
+function sheet(html, opts){
+  sheetOpts = opts || {}; if(!sheetOpts.cuida) tocado = false;
+  $('#sheet').innerHTML = html.replace('<div class="grab"></div>', CAB);
+  $('#sheetBg').classList.add('on'); $('#sheetBg').classList.toggle('fija', !!sheetOpts.locked);
+  document.body.style.overflow = 'hidden'; $('#sheet').scrollTop = 0; vigilarAtras();
+}
+function closeSheet(){
+  stopScan(); tocado = false; if(vigia){ vigia.destroy(); vigia = null; }
+  $('#sheetBg').classList.remove('on'); document.body.style.overflow = ''; const s = $('#sheet'); s.oninput = s.onchange = s.onclick = null; const f = sheetOpts.onClose; sheetOpts = {}; if(f) f();
+}
+// El botón o el gesto "atrás" de Android cierra la hoja en vez de salir de la app
+function vigilarAtras(){
+  if(vigia || sheetOpts.locked || !$('#sheetBg').classList.contains('on') || !('CloseWatcher' in window)) return;
+  try { vigia = new CloseWatcher(); } catch(e){ return; }
+  vigia.onclose = () => { vigia = null; if(!cerrarHoja()) vigilarAtras(); };
+}
+// La persona cierra la hoja: arrastrando, con la ✕, tocando afuera o con "atrás"
+function cerrarHoja(){
+  const bg = $('#sheetBg'), s = $('#sheet');
+  if(!bg.classList.contains('on') || sheetOpts.locked || bg.classList.contains('yendo')) return false;
+  if(s.contains(document.activeElement)) document.activeElement.blur(); // guarda lo último que escribió
+  if(!bg.classList.contains('on')) return true;
+  if(sheetOpts.cuida && tocado && !confirm('¿Cerrar sin guardar los cambios?')) return false;
+  bg.classList.add('yendo'); s.style.transform = 'translateY(100%)';
+  setTimeout(() => {
+    bg.classList.remove('yendo'); s.style.transform = ''; volverA = '';
+    const f = sheetOpts.alSalir; closeSheet(); if(f) f();
+  }, 190);
+  return true;
+}
+(() => {
+  const bg = $('#sheetBg'), s = $('#sheet'); let d = null;
+  bg.addEventListener('click', e => { if(e.target === bg || e.target.closest('.sh-x')){ e.stopPropagation(); cerrarHoja(); } }, true);
+  ['input','change'].forEach(t => s.addEventListener(t, () => { tocado = true; }, true));
+  document.addEventListener('keydown', e => { if(e.key === 'Escape' && !vigia) cerrarHoja(); });
+  // ¿la lista de adentro todavía puede subir? Entonces el dedo mueve la lista, no la hoja
+  const arriba = t => { for(let n = t; n && n !== s; n = n.parentElement) if(n.scrollTop > 0 && n.scrollHeight > n.clientHeight + 1) return false; return s.scrollTop <= 0; };
+  const soltar = () => { s.classList.remove('arrastra'); s.style.transform = ''; d = null; };
+  s.addEventListener('touchstart', e => {
+    if(d && d.va) soltar();
+    d = null; if(e.touches.length !== 1 || sheetOpts.locked || bg.classList.contains('yendo')) return;
+    if(!e.target.closest('.sh-top') && !arriba(e.target)) return;
+    const t = e.touches[0]; d = {x:t.clientX, y:t.clientY, va:false, dy:0, pts:[]};
+  }, {passive:true});
+  s.addEventListener('touchmove', e => {
+    if(!d) return; if(e.touches.length !== 1) return soltar();
+    const t = e.touches[0], dx = t.clientX - d.x, dy = t.clientY - d.y;
+    if(!d.va){
+      if(Math.max(Math.abs(dx), Math.abs(dy)) < 4) return;
+      if(dy <= Math.abs(dx)){ d = null; return; } // va para arriba o para el costado
+      d.va = true; s.classList.add('arrastra');
+    }
+    if(e.cancelable) e.preventDefault();
+    d.dy = Math.max(0, dy); d.pts.push([e.timeStamp, d.dy]); if(d.pts.length > 5) d.pts.shift();
+    s.style.transform = `translateY(${d.dy}px)`;
+  }, {passive:false});
+  s.addEventListener('touchend', e => {
+    if(!d) return; if(!d.va){ d = null; return; }
+    const a = d.pts[0], vel = (d.dy - a[1]) / Math.max(1, e.timeStamp - a[0]), dy = d.dy;
+    s.classList.remove('arrastra'); d = null;
+    const cierra = dy > Math.min(120, s.offsetHeight * .3) || (vel > .4 && dy > 30);
+    if(!cierra || !cerrarHoja()) s.style.transform = '';
+  });
+  s.addEventListener('touchcancel', () => { if(d) soltar(); });
+})();
 let toastT;
 function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600); }
 async function copy(t, ok){
@@ -476,7 +541,7 @@ function openCustom(nombre){
     <div class="grid2"><div><label class="f">Precio por unidad</label><div class="pref"><span class="cur">${esc(cur())}</span><input class="in" id="cuP" inputmode="decimal"></div></div>
     <div><label class="f">Cantidad</label><input class="in" id="cuQ" inputmode="decimal" value="1"></div></div>
     <label class="switch"><span>Guardarlo también en mis productos</span><input type="checkbox" id="cuSave"></label>
-    <div class="btns two"><button class="btn ghost" id="cuC">Cancelar</button><button class="btn dark" id="cuOk">Agregar</button></div>`);
+    <div class="btns two"><button class="btn ghost" id="cuC">Cancelar</button><button class="btn dark" id="cuOk">Agregar</button></div>`, {cuida:true});
   setTimeout(() => $(nombre ? '#cuP' : '#cuN').focus(), 120);
   $('#cuC').onclick = closeSheet;
   $('#cuOk').onclick = () => {
@@ -499,7 +564,7 @@ function openPersonalizado(){
     </div>
     <label class="f">Desgaste y otros gastos</label><div class="pref"><span class="cur">${esc(cur())}</span><input class="in" id="peD" inputmode="decimal" placeholder="Luz, gas, equipo…"></div>
     <div class="totbox" id="peR"></div>
-    <div class="btns two"><button class="btn ghost" id="peC">Cancelar</button><button class="btn dark" id="peOk">Agregar a la cotización</button></div>`);
+    <div class="btns two"><button class="btn ghost" id="peC">Cancelar</button><button class="btn dark" id="peOk">Agregar a la cotización</button></div>`, {cuida:true});
   let precio = 0, costoBase = 0;
   const upd = () => {
     const m = num($('#peM').value,0), h = num($('#peH').value,0), v = num($('#peV').value,0), d = num($('#peD').value,0);
@@ -565,7 +630,7 @@ function openQuote(){
         <div style="height:12px"></div></details>
       <div class="totbox" id="qTot"><div class="lbl">Total</div><div class="big">${money(q.total)}${q.desc?`<span class="strike">${money(q.subtotal)}</span>`:''}</div>
         <div class="sub">${fmtIn(q.unidades)} ${q.unidades===1?'unidad':'unidades'}${q.anticipo?` · anticipo ${money(q.anticipo)}`:''}</div></div>
-      <h3>Así le llega</h3>
+      <h3 style="margin-top:18px">Así le llega</h3>
       <div class="msgbox" id="qMsg"></div>
       <div class="btns">
         <button class="btn wa" id="qSend">Enviar por WhatsApp</button>
@@ -573,7 +638,7 @@ function openQuote(){
         <div class="btns two" style="margin-top:0"><button class="btn ghost" id="qCopy">📋 Copiar</button><button class="btn ghost" id="qSave">💾 ${ed ? 'Guardar' : 'Solo guardar'}</button></div>
         <button class="btn ghost" id="qSold">✅ Ya me compró (venta en el local)</button>
         ${ed ? `<button class="btn ghost" id="qDejar">Dejarla como estaba</button>` : ''}
-      </div>`);
+      </div>`, {onClose: renderCartBar});
     $('#qMsg').textContent = buildMessage(q, {cliente:cartClientName(), entrega:c.entrega, nota:c.nota});
   };
   const refreshMsg = () => { const c = S.carrito; $('#qMsg').textContent = buildMessage(cartCalc(), {cliente:cartClientName(), entrega:c.entrega, nota:c.nota}); };
@@ -891,7 +956,7 @@ function openClient(id){
     ${cs.length?`<h3>Sus cotizaciones</h3>${cs.map(o => `<div class="todo"${o.estado==='vendido'?` data-pay="${esc(o.id)}" style="cursor:pointer"`:''}><div class="grow"><div class="t1">${money(o.total)} <span class="badge b-${o.estado}">${ESTADOS[o.estado]}</span>${debe(o)?` <span class="badge b-debe">Debe ${money(saldoOf(o))}</span>`:''}</div><div class="t2">N.º ${o.num} · ${fmtDate(o.fecha)} · ${o.lineas.length} ${o.lineas.length===1?'producto':'productos'}</div></div><button class="btn ghost sm" data-rep="${esc(o.id)}">🔁</button></div>`).join('')}`:''}
     ${isNew?'':`<div class="btns two"><button class="btn wa" id="clWa">💬 WhatsApp</button><button class="btn" id="clCot">🧾 Cotizar</button></div>`}
     <div class="btns two"><button class="btn ghost" id="clC">Cancelar</button><button class="btn dark" id="clOk">Guardar</button></div>
-    ${isNew?'':`<div class="btns"><button class="btn danger" id="clDel">Borrar cliente</button></div>`}`);
+    ${isNew?'':`<div class="btns"><button class="btn danger" id="clDel">Borrar cliente</button></div>`}`, {cuida:true});
   const read = () => { c.nombre = $('#clN').value.trim(); c.tel = $('#clT').value.trim(); c.nota = $('#clNo').value.trim(); };
   const commit = () => { read(); if(!c.nombre){ toast('Escribe el nombre'); return false; }
     if(isNew) S.clientes.push(c); else { Object.assign(client(c.id), c); S.cots.forEach(o => { if(o.clienteId === c.id){ o.cliente = c.nombre; o.tel = c.tel; } }); }
@@ -973,7 +1038,7 @@ function openProduct(id, preset){
         ${p.stockOn?`<div class="grid2"><div><label class="f">Tienes ahora</label><input class="in" data-p="stock" inputmode="decimal" value="${fmtIn(num(p.stock))}"></div><div><label class="f">Avisarme con menos de</label><input class="in" data-p="min" inputmode="decimal" value="${fmtIn(num(p.min))}"></div></div>
         <label class="f">Proveedor</label><select class="in" data-p="prov"><option value="">Sin proveedor</option>${S.provs.map(v=>`<option value="${esc(v.id)}"${p.prov===v.id?' selected':''}>${esc(v.nombre)}</option>`).join('')}</select>`:''}`:''}
       <div class="btns two"><button class="btn ghost" data-x="cancel">Cancelar</button><button class="btn dark" data-x="save">Guardar</button></div>
-      ${isNew?'':`<div class="btns"><button class="btn danger" data-x="del">Borrar producto</button></div>`}`);
+      ${isNew?'':`<div class="btns"><button class="btn danger" data-x="del">Borrar producto</button></div>`}`, {cuida:true});
   };
   draw();
   const el = $('#sheet');
@@ -992,7 +1057,7 @@ function openProduct(id, preset){
   el.onclick = e => {
     if(e.target.id === 'pFotoBtn'){ $('#pFoto').click(); return; }
     if(e.target.id === 'pFotoDel'){ p.foto = ''; p.fotoHD = ''; draw(); return; }
-    if(e.target.id === 'pScan'){ const keep = clone(p); openScanner(code => { keep.codigo = code; closeSheet(); openProduct(isNew?null:keep.id, keep); const otro = S.productos.find(x => x.id !== keep.id && String(x.codigo||'') === code); if(otro) toast(`Ojo: ese código ya lo tiene "${otro.nombre}"`); }); return; }
+    if(e.target.id === 'pScan'){ const keep = clone(p), habia = tocado; openScanner(code => { keep.codigo = code; closeSheet(); openProduct(isNew?null:keep.id, keep); tocado = true; const otro = S.productos.find(x => x.id !== keep.id && String(x.codigo||'') === code); if(otro) toast(`Ojo: ese código ya lo tiene "${otro.nombre}"`); }, () => { openProduct(isNew?null:keep.id, keep); tocado = habia; }); return; }
     const b = e.target.closest('[data-x]'); if(!b) return;
     const x = b.dataset.x;
     if(x === 'cancel'){ closeSheet(); if(!isNew && typeof trasProducto === 'function') trasProducto(p.id); }
@@ -1144,7 +1209,7 @@ function openProv(id){
     <label class="f">Nombre</label><input class="in" id="pvN" value="${esc(v.nombre)}" autocomplete="off">
     <label class="f">WhatsApp</label><input class="in" id="pvT" value="${esc(v.tel)}" inputmode="tel" autocomplete="off">
     <div class="btns two"><button class="btn ghost" id="pvC">Cancelar</button><button class="btn dark" id="pvOk">Guardar</button></div>
-    ${isNew?'':`<div class="btns"><button class="btn danger" id="pvDel">Borrar proveedor</button></div>`}`);
+    ${isNew?'':`<div class="btns"><button class="btn danger" id="pvDel">Borrar proveedor</button></div>`}`, {cuida:true});
   $('#sheet').onclick = e => {
     if(e.target.id === 'pvC') closeSheet();
     if(e.target.id === 'pvOk'){ v.nombre = $('#pvN').value.trim(); v.tel = $('#pvT').value.trim(); if(!v.nombre){ toast('Escribe el nombre'); return; }
@@ -1168,18 +1233,18 @@ function bindStock(){
 /* ================= ESCÁNER ================= */
 let scanStream = null, scanTimer = null;
 function stopScan(){ if(scanTimer){ clearInterval(scanTimer); scanTimer = null; } if(scanStream){ scanStream.getTracks().forEach(t => t.stop()); scanStream = null; } }
-async function openScanner(onCode){
+async function openScanner(onCode, alSalir){
   const can = 'BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
   sheet(`<div class="grab"></div><h2>📷 Escanear código</h2>
     ${can ? `<video class="scan" id="scV" playsinline muted></video><p class="muted small" style="margin:8px 0 0">Apunta al código de barras o QR del producto.</p>`
           : `<div class="note blue">ℹ️ <span>Este celular no deja escanear desde el navegador. Escribe los números que están debajo de las barras.</span></div>`}
     <label class="f">O escríbelo</label>
     <div class="row"><input class="in" id="scM" inputmode="numeric" autocomplete="off" placeholder="Ej.: 7501234567890"><button class="btn dark sm" id="scOk" style="flex:none">Listo</button></div>
-    <div class="btns"><button class="btn ghost" id="scC">Cancelar</button></div>`);
+    <div class="btns"><button class="btn ghost" id="scC">Cancelar</button></div>`, {alSalir});
   const done = c => { c = String(c||'').trim(); if(!c) return; stopScan(); onCode(c); };
   $('#scOk').onclick = () => done($('#scM').value);
   $('#scM').onkeydown = e => { if(e.key === 'Enter') done(e.target.value); };
-  $('#scC').onclick = closeSheet;
+  $('#scC').onclick = cerrarHoja;
   if(!can){ setTimeout(() => $('#scM').focus(), 120); return; }
   try {
     const det = new BarcodeDetector();
